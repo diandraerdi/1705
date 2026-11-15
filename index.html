@@ -18,6 +18,9 @@
       if(pref === 'light' || pref === 'dark'){
         document.documentElement.setAttribute('data-theme', pref);
       }
+      var eff = (pref === 'light' || pref === 'dark') ? pref : ((window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark');
+      var m = document.getElementById('themeColorMeta');
+      if(m) m.setAttribute('content', eff === 'light' ? '#F2F1EC' : '#050505');
     }catch(e){}
   })();
 </script>
@@ -1004,6 +1007,7 @@
 
   /* ---------------- contrast fixes found by the audit ---------------- */
   .recap-budget-status{ color:#0A0A0A !important; font-weight:600; }
+  .recap-line .amt.down, .recap-line .amt.up{ color:#0A0A0A !important; font-weight:700; }
   .achip .dot.p1, .achip .dot.p2{ color:#0A0A0A; }
   .food-hero .food-hero-input::placeholder{ color:rgba(0,0,0,0.58); }
   .amount-line .val.zero{ color:rgba(0,0,0,0.5); }
@@ -1024,6 +1028,22 @@
   @media (max-height: 800px){ .add-amount{ min-height:90px; } .add-group{ margin-top:11px; padding:13px 9px 8px; } .add-group .add-place{ height:42px; margin-top:7px; } .add-keypad{ min-height:168px; } .add-save{ height:52px; } }
   @media (max-height: 700px){ .add-group{ border-color:transparent; padding:0; margin-top:7px; } .add-glabel{ display:none; } .add-amount{ min-height:84px; } }
   @media (max-height: 800px){ .add-keypad{ min-height:178px; padding-top:8px; grid-template-rows:repeat(4, minmax(0, 1fr)); } .add-key{ min-height:0; font-size:27px; } }
+
+  /* ---------------- tap targets: the visible size stays, the touchable area grows to about 44px ---------------- */
+  .icon-btn, .sync-pill, .bc-iconbtn, .bc-skip, .bc-link, .food-check, .achip:not(label), .cat-chip, .sug, .opt-chip, .bc-pill{ position:relative; }
+  .icon-btn::after, .sync-pill::after, .bc-iconbtn::after, .food-check::after, .bc-skip::after, .bc-link::after,
+  .achip:not(label)::after, .cat-chip::after, .sug::after, .opt-chip::after, button.bc-pill::after{ content:''; position:absolute; inset:var(--tap, -4px); }
+  /* the buttons have a 1.3px border and the area is measured inside it, so each value below includes that */
+  .icon-btn, .sync-pill{ --tap:-4.5px; } .bc-iconbtn{ --tap:-6.5px; } .food-check{ --tap:-10px; } .bc-skip, .bc-link{ --tap:-8px -6px; }
+  .sug{ --tap:-7.3px -2px; } .add-chips .achip{ --tap:-4.3px -3px; } .add-tiles .cat-chip{ --tap:-4.8px -3px; } .opt-chip{ --tap:-5px -2px; } button.bc-pill{ --tap:-7.3px -2px; }
+
+  /* recurring form is a little taller (it has the repeat and due chips), so trim it a bit more */
+  .sheet-add:has(#recSave) .add-amount{ min-height:0; padding:10px 20px 12px; gap:2px; }
+  .sheet-add:has(#recSave) .add-amount .add-caption{ margin:0 0 -4px; }
+  .sheet-add:has(#recSave) .add-group .add-sugs{ margin-top:6px; padding-bottom:0; }
+  .sheet-add:has(#recSave) .add-group .add-chips{ gap:6px; }
+  .sheet-add:has(#recSave) .add-keypad{ min-height:176px; padding-top:8px; grid-template-rows:repeat(4, minmax(0, 1fr)); }
+  .sheet-add:has(#recSave) .add-key{ min-height:0; font-size:26px; }
 </style>
 </head>
 <body>
@@ -1563,7 +1583,7 @@ async function restoreFromBackup(data){
 // ===== SYNC CORE END =====
 
 // ===== BACKUP CORE START =====
-const APP_VERSION = '32';
+const APP_VERSION = '33';
 const BACKUP_APP_ID = '1705-finance';
 const LAST_BACKUP_KEY = 'last-backup-at';
 const BACKUP_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -4529,16 +4549,22 @@ function openRecurringFormSheet(existing, seed, backFn){
         <div class="add-caption">${existing ? 'Editing recurring entry' : 'New recurring entry'}</div>
         <div class="amount-line${sizeClass(shown)}" id="amtLine"><span class="cur">${esc(state.settings.currency)}</span><span class="val num ${digits ? '' : 'zero'}" id="amtVal">${shown}</span><span class="caret"></span></div>
       </div>
-      <div class="add-place">${F_PIN}<input type="text" id="recNote" autocomplete="off" enterkeyhint="done" placeholder="${type === 'expense' ? 'Name or place (optional)' : 'From (optional)'}" value="${esc(noteVal)}"></div>
-      <div class="add-sugs" id="noteSuggest" style="display:none;"></div>
+      <div class="add-group" role="group" aria-label="What for">
+        <div class="add-glabel">${type === 'expense' ? 'What for' : 'What from'}</div>
       <div class="add-tiles" id="recCatGrid">
         ${cats.map(c=>`<button type="button" class="cat-chip ${c.id === category ? 'active' : ''}" data-cat="${esc(c.id)}"><span class="sq">${catIconHtml(c, 19)}</span><span class="lb">${esc(c.label)}</span></button>`).join('')}
       </div>
+      <div class="add-place">${F_PIN}<input type="text" id="recNote" autocomplete="off" enterkeyhint="done" placeholder="${type === 'expense' ? 'Name or place (optional)' : 'From (optional)'}" value="${esc(noteVal)}"></div>
+      <div class="add-sugs" id="noteSuggest" style="display:none;"></div>
+      </div>
+      <div class="add-group" role="group" aria-label="Who, account, repeat">
+        <div class="add-glabel">${state.accounts.length ? 'Who, account, repeat' : 'Who and repeat'}</div>
       <div class="add-chips wrap">
         <button type="button" class="achip" id="recPersonChip"><span class="dot ${person}">${esc(personInitial(person))}</span><span id="recPersonText">${esc(person === 'p1' ? state.settings.person1 : state.settings.person2)}</span></button>
         ${state.accounts.length ? `<button type="button" class="achip ${skipAccount ? 'muted' : ''}" id="recAccChip">${F_CARD}<span id="recAccText">${esc(accLabel)}</span></button>` : ''}
         <button type="button" class="achip" id="repeatChip">${F_REPEAT}<span id="repeatChipText">${esc(repeatChipText(repeat, day, every))}</span></button>
         <label class="achip" id="dueChip">${F_CAL}<span id="dueChipText">Next · ${esc(shortDateLabel(dueVal))}</span><input type="date" id="recDue" value="${esc(dueVal)}"></label>
+      </div>
       </div>
       <div class="field-error" id="recErr"></div>
       <div class="add-keypad" id="keypad">
