@@ -1082,6 +1082,17 @@
   .scope-note .bc-link{ white-space:nowrap; flex:0 0 auto; }
   .sheet-add:not(:has(#recSave)) #personChip #personChipText{ display:none; }
   .sheet-add:not(:has(#recSave)) #personChip{ padding-right:7px; }
+
+  /* v37: import */
+  .add-glabel-plain{ font-size:12px; letter-spacing:.06em; text-transform:uppercase; color:var(--label-secondary); margin:14px 0 4px; }
+  .imp-sum{ font-size:15px; line-height:1.45; margin:0 0 8px; }
+  .imp-acc{ font-size:15px; margin:0 0 6px; }
+  .imp-row{ display:flex; align-items:center; justify-content:space-between; gap:10px; padding:7px 0; border-bottom:1px solid var(--line); }
+  .imp-l{ display:flex; flex-direction:column; min-width:0; font-size:15px; }
+  .imp-l .n{ font-size:12.5px; color:var(--label-secondary); }
+  select.imp-sel{ background:transparent; border:1.3px solid var(--line); border-radius:12px; padding:8px 10px; color:var(--label); font:inherit; font-size:14.5px; max-width:46%; min-height:40px; }
+  .imp-scroll{ max-height:42vh; overflow-y:auto; margin:0 -4px; padding:0 4px; }
+  .imp-actions{ padding-top:12px; }
 </style>
 </head>
 <body>
@@ -1816,8 +1827,221 @@ function openPersonalFixSheet(){
 }
 // ===== PERSONAL LEDGER END =====
 
+// ===== WALLET IMPORT START =====
+// Brings an export from the old Wallet app into the personal ledger. Nothing is written until the
+// preview is approved; every imported entry carries an importKey so a second import skips duplicates.
+const WALLET_EXP = {
+  'Food & Drinks': 'dining', 'Groceries': 'groceries', 'Charges, Fees': 'bank_fees', 'Interests, dividends': 'bank_fees',
+  'Transportation': 'transport', 'Fuel': 'car', 'Vehicle': 'car', 'Vehicle insurance': 'car', 'Vehicle maintenance': 'car',
+  'Maintenance, repairs': 'car', 'Leasing': 'car', 'Child Support': 'kids', 'Kids': 'kids',
+  'Holiday, trips, hotels': 'travel', 'Books, audio, subscriptions': 'subscriptions', 'Software, apps, games': 'subscriptions',
+  'Laundry': 'bills', 'Phone, cell phone': 'bills', 'Internet': 'bills', 'Communication, PC': 'bills', 'Insurances': 'bills',
+  'Gifts, joy': 'gifts', 'Gifts': 'gifts', 'Charity, gifts': 'gifts', 'Clothes & shoes': 'shopping',
+  'Electronics, accessories': 'shopping', 'Stationery, tools': 'shopping', 'Drug-store, chemist': 'health',
+  'Wellness, beauty': 'health', 'Health care, doctor': 'health', 'Hobbies': 'entertainment',
+  'Life & Entertainment': 'entertainment', 'Education, development': 'education', 'Housing': 'housing',
+  'Cash': 'cash_withdrawal', 'Wage, invoices': 'other', 'Savings': 'other', 'Income': 'other'
+};
+const WALLET_INC = {
+  'Interests, dividends': 'investment', 'Wage, invoices': 'salary', 'Gifts': 'gift', 'Gifts, joy': 'gift',
+  'Income': 'other', 'Savings': 'other', 'Charges, Fees': 'refund', 'Food & Drinks': 'refund'
+};
+function walletDefaultTarget(type, wcat){
+  const list = allCats(type);
+  const want = (type === 'income' ? WALLET_INC : WALLET_EXP)[wcat] || (type === 'income' ? 'refund' : 'other');
+  if(list.some(c=>c.id === want)) return want;
+  return list.some(c=>c.id === 'other') ? 'other' : (list[0] ? list[0].id : 'other');
+}
+function parseDelimited(text, d){
+  const rows = []; let row = [], cur = '', q = false;
+  for(let i = 0; i < text.length; i++){
+    const c = text[i];
+    if(q){ if(c === '"'){ if(text[i + 1] === '"'){ cur += '"'; i++; } else q = false; } else cur += c; }
+    else if(c === '"') q = true;
+    else if(c === d){ row.push(cur); cur = ''; }
+    else if(c === '\n' || c === '\r'){ if(c === '\r' && text[i + 1] === '\n') i++; row.push(cur); cur = ''; if(row.length > 1 || row[0] !== '') rows.push(row); row = []; }
+    else cur += c;
+  }
+  if(cur !== '' || row.length){ row.push(cur); rows.push(row); }
+  return rows;
+}
+function buildWalletPlan(text){
+  text = String(text || '').replace(/^﻿/, '');
+  const first = text.split(/\r?\n/)[0] || '';
+  const d = first.indexOf(';') >= 0 ? ';' : ',';
+  const table = parseDelimited(text, d);
+  if(table.length < 2) return { error: 'The file is empty.' };
+  const head = table[0].map(h=>h.trim().toLowerCase());
+  const col = {}; ['account', 'category', 'amount', 'type', 'date', 'transfer', 'payee'].forEach(k=>{ col[k] = head.indexOf(k); });
+  if(col.account < 0 || col.amount < 0 || col.date < 0 || col.type < 0) return { error: 'This does not look like a Wallet export (needs account, amount, type and date columns).' };
+  const get = (r, k)=> col[k] >= 0 ? (r[col[k]] || '').trim() : '';
+  const rows = [], trans = []; let rounded = 0;
+  table.slice(1).forEach(r=>{
+    const amt = Number(get(r, 'amount'));
+    const date = get(r, 'date');
+    if(isFinite(amt) && amt !== Math.round(amt)) rounded++;
+    if(!isFinite(amt) || amt === 0 || !/^\d{4}-\d{2}-\d{2}/.test(date)) return;
+    const o = { account: get(r, 'account'), wcat: get(r, 'category'), signed: Math.round(amt), amount: Math.round(Math.abs(amt)), dt: date, date: date.slice(0, 10), payee: get(r, 'payee') };
+    o.ts = new Date(date.replace(' ', 'T')).getTime() || Date.now();
+    if(get(r, 'transfer') === 'true') trans.push(o);
+    else { o.type = amt < 0 ? 'expense' : 'income'; rows.push(o); }
+  });
+  // pair the two halves of every transfer: same moment, same amount, opposite sign, different accounts
+  const transfers = []; const used = new Set(); let unpaired = 0;
+  trans.forEach((o, i)=>{
+    if(used.has(i) || o.signed > 0) return;
+    const j = trans.findIndex((p, k)=> !used.has(k) && k !== i && p.signed > 0 && p.dt === o.dt && p.amount === o.amount && p.account !== o.account);
+    if(j < 0) return;
+    used.add(i); used.add(j);
+    transfers.push({ from: o.account, to: trans[j].account, amount: o.amount, dt: o.dt, date: o.date, ts: o.ts });
+  });
+  unpaired = trans.length - used.size;
+  const have = new Set(pstate.transactions.map(t=>t.importKey).filter(Boolean));
+  const keyOf = (o)=> 'w|' + o.dt + '|' + o.account + '|' + o.signed + '|' + (o.wcat || '');
+  const keyOfT = (t)=> 'wt|' + t.dt + '|' + t.from + '|' + t.to + '|' + t.amount;
+  let dupes = 0;
+  const fresh = rows.filter(o=>{ o.key = keyOf(o); if(have.has(o.key)){ dupes++; return false; } return true; });
+  const freshT = transfers.filter(t=>{ t.key = keyOfT(t); if(have.has(t.key)){ dupes++; return false; } return true; });
+  const accNames = []; fresh.concat(freshT.map(t=>({ account: t.from })), freshT.map(t=>({ account: t.to }))).forEach(o=>{ if(o.account && accNames.indexOf(o.account) < 0) accNames.push(o.account); });
+  const groups = {};
+  fresh.forEach(o=>{ const k = o.type + '|' + o.wcat; if(!groups[k]) groups[k] = { type: o.type, wcat: o.wcat, count: 0, target: walletDefaultTarget(o.type, o.wcat) }; groups[k].count++; });
+  const gl = Object.keys(groups).map(k=>groups[k]).sort((a, b)=> a.type === b.type ? b.count - a.count : (a.type === 'expense' ? -1 : 1));
+  return { rows: fresh, transfers: freshT, rounded, unpaired, dupes, accNames, groups: gl, total: fresh.length + freshT.length };
+}
+function runWalletImport(plan){
+  const batch = 'imp' + uid();
+  const createdAcc = [];
+  const accId = {};
+  plan.accNames.forEach(n=>{
+    let a = pstate.accounts.find(x=>String(x.name).toLowerCase() === n.toLowerCase());
+    if(!a){ a = { id: uid(), name: n, type: 'Regular Savings', balance: 0 }; pstate.accounts.push(a); createdAcc.push(a.id); }
+    accId[n] = a.id;
+  });
+  const person = getDefaultPerson();
+  const target = {}; plan.groups.forEach(g=>{ target[g.type + '|' + g.wcat] = g.target; });
+  const made = [];
+  plan.rows.forEach(o=>{
+    const t = { id: uid(), type: o.type, amount: o.amount, category: target[o.type + '|' + o.wcat], person, accountId: accId[o.account] || null, note: o.payee || '', date: o.date, createdAt: o.ts, importKey: o.key, importBatch: batch };
+    pstate.transactions.push(t); applyTxEffects(t, 1, pstate); made.push(t);
+  });
+  plan.transfers.forEach(o=>{
+    const t = { id: uid(), type: 'transfer', amount: o.amount, category: 'transfer', person, accountId: accId[o.from], toAccountId: accId[o.to], note: '', date: o.date, createdAt: o.ts, importKey: o.key, importBatch: batch };
+    pstate.transactions.push(t); applyTxEffects(t, 1, pstate); made.push(t);
+  });
+  saveLedger('personal');
+  setScope('personal'); render();
+  showUndoToast('Imported ' + made.length + ' entries', ()=>{
+    made.forEach(t=>{ const cur = pstate.transactions.find(x=>x.id === t.id); if(cur){ applyTxEffects(cur, -1, pstate); } });
+    const ids = new Set(made.map(t=>t.id));
+    pstate.transactions = pstate.transactions.filter(x=>!ids.has(x.id));
+    pstate.accounts = pstate.accounts.filter(a=>createdAcc.indexOf(a.id) < 0);
+    saveLedger('personal'); render();
+  });
+  return made.length;
+}
+function pickTextFile(accept, onText){
+  const inp = document.createElement('input');
+  inp.type = 'file'; inp.accept = accept; inp.style.display = 'none';
+  inp.onchange = ()=>{
+    const f = inp.files && inp.files[0]; inp.remove();
+    if(!f) return;
+    const rd = new FileReader();
+    rd.onload = ()=> onText(String(rd.result || ''), f.name);
+    rd.onerror = ()=> onText(null, f.name);
+    rd.readAsText(f);
+  };
+  document.body.appendChild(inp); inp.click();
+}
+function openPersonalDataSheet(){
+  const n = pstate.transactions.length, a = pstate.accounts.length;
+  showSheet(`<div class="sheet-title">Personal data</div>
+    <div class="add-hint" style="margin:-4px 0 12px">${n} entries and ${a} accounts in your personal ledger. Only you can see them.</div>
+    <div class="menu-group">
+      <div class="menu-row" id="pdImport"><div class="menu-icon ic-backup">${icn('upload', 26)}</div><div class="menu-label">Import from Wallet (CSV)</div><div class="menu-chevron">›</div></div>
+      <div class="menu-row" id="pdExport"><div class="menu-icon ic-backup">${icn('download', 26)}</div><div class="menu-label">Back up personal data</div><div class="menu-chevron">›</div></div>
+      <div class="menu-row" id="pdRestore"><div class="menu-icon ic-backup">${icn('refresh-double', 26)}</div><div class="menu-label">Restore personal backup</div><div class="menu-chevron">›</div></div>
+    </div>`, (w)=>{
+    w.querySelector('#pdImport').onclick = ()=>{ closeSheet(w); openWalletImportSheet(); };
+    w.querySelector('#pdExport').onclick = ()=>{ closeSheet(w); exportPersonalBackup(); };
+    w.querySelector('#pdRestore').onclick = ()=>{ closeSheet(w); restorePersonalBackup(); };
+  });
+}
+function openWalletImportSheet(){
+  showSheet(`<div class="sheet-title">Import from Wallet</div>
+    <div class="add-hint" style="margin:-4px 0 14px">Choose the CSV you exported from Wallet. You will see a preview first, and nothing is added until you confirm. It goes into Personal only.</div>
+    <button class="btn-primary" id="impPick">Choose CSV file</button>
+    <div class="field-error" id="impErr" style="min-height:20px"></div>`, (w)=>{
+    w.querySelector('#impPick').onclick = ()=>{
+      pickTextFile('.csv,text/csv,text/plain,application/vnd.ms-excel,*/*', (text)=>{
+        if(text === null){ w.querySelector('#impErr').textContent = 'Could not read that file.'; return; }
+        const plan = buildWalletPlan(text);
+        if(plan.error){ w.querySelector('#impErr').textContent = plan.error; return; }
+        closeSheet(w); openWalletPreviewSheet(plan);
+      });
+    };
+  });
+}
+function openWalletPreviewSheet(plan){
+  const opt = (type, sel)=> allCats(type).map(c=>`<option value="${esc(c.id)}"${c.id === sel ? ' selected' : ''}>${esc(c.label)}</option>`).join('');
+  const sec = (type, title)=>{
+    const g = plan.groups.map((x, i)=>({ x, i })).filter(o=>o.x.type === type);
+    if(!g.length) return '';
+    return `<div class="add-glabel-plain">${title}</div>` + g.map(o=>`<div class="imp-row"><div class="imp-l"><span>${esc(o.x.wcat || '(none)')}</span><span class="n">${o.x.count} ${o.x.count === 1 ? 'entry' : 'entries'}</span></div><select class="imp-sel" data-gi="${o.i}" aria-label="${esc(o.x.wcat)}">${opt(type, o.x.target)}</select></div>`).join('');
+  };
+  const newAcc = plan.accNames.filter(n=>!pstate.accounts.some(a=>String(a.name).toLowerCase() === n.toLowerCase()));
+  const exp = plan.rows.filter(r=>r.type === 'expense').length, inc = plan.rows.length - exp;
+  const dates = plan.rows.concat(plan.transfers).map(r=>r.date).sort();
+  showSheet(`<div class="sheet-title">Preview</div>
+    <div class="imp-sum"><b>${plan.total}</b> entries to add: ${exp} expenses, ${inc} income, ${plan.transfers.length} transfers${dates.length ? '<br>' + esc(dates[0]) + ' to ' + esc(dates[dates.length - 1]) : ''}</div>
+    ${plan.dupes ? `<div class="add-hint">${plan.dupes} already imported, skipped.</div>` : ''}
+    ${plan.rounded ? `<div class="add-hint">${plan.rounded} amounts with cents are rounded to whole rupiah.</div>` : ''}
+    ${plan.unpaired ? `<div class="add-hint">${plan.unpaired} one-sided transfer rows will be left out.</div>` : ''}
+    <div class="add-glabel-plain">Accounts</div>
+    <div class="imp-acc">${plan.accNames.map(n=>`${esc(n)}${newAcc.indexOf(n) >= 0 ? ' (new)' : ''}`).join(', ') || 'None'}</div>
+    <div class="add-hint">Balances are not changed to match your bank. After importing, open an account to set its real balance.</div>
+    <div class="imp-scroll">${sec('expense', 'Expense categories')}${sec('income', 'Income categories')}</div>
+    <div class="imp-actions"><button class="btn-primary" id="impGo"${plan.total ? '' : ' disabled'}>Import ${plan.total} entries</button>
+    <button class="btn-secondary" id="impCancel">Cancel</button></div>`, (w)=>{
+    w.querySelectorAll('.imp-sel').forEach(s=>{ s.onchange = ()=>{ plan.groups[Number(s.getAttribute('data-gi'))].target = s.value; }; });
+    w.querySelector('#impCancel').onclick = ()=> closeSheet(w);
+    w.querySelector('#impGo').onclick = ()=>{ closeSheet(w); runWalletImport(plan); };
+  });
+}
+function exportPersonalBackup(){
+  const obj = { app: '1705-personal', version: APP_VERSION, exportedAt: new Date().toISOString(), data: pClean(pstate) };
+  const d = new Date().toISOString().slice(0, 10);
+  deliverFile('1705-personal-backup-' + d + '.json', 'application/json', JSON.stringify(obj, null, 1)).then(r=>{
+    if(r !== 'cancelled') showUndoToast('Personal backup ready', null, 'OK');
+  });
+}
+function restorePersonalBackup(){
+  pickTextFile('.json,application/json,text/plain,*/*', (text)=>{
+    let obj = null;
+    try{ obj = JSON.parse(text); }catch(e){}
+    const dta = obj && obj.app === '1705-personal' && obj.data;
+    if(!dta || !Array.isArray(dta.transactions) || !Array.isArray(dta.accounts)){
+      showSheet(`<div class="sheet-title">Not a personal backup</div><div class="add-hint">That file is not a 1705 personal backup.</div><button class="btn-secondary" id="okBtn">OK</button>`, (w)=>{ w.querySelector('#okBtn').onclick = ()=> closeSheet(w); });
+      return;
+    }
+    showSheet(`<div class="sheet-title">Replace personal data?</div>
+      <div class="add-hint">Your personal ledger now has ${pstate.transactions.length} entries. The backup has ${dta.transactions.length}. Restoring replaces what is there now. Family data is not touched.</div>
+      <button class="btn-primary" id="rsGo">Restore backup</button>
+      <button class="btn-secondary" id="rsNo">Cancel</button>`, (w)=>{
+      w.querySelector('#rsNo').onclick = ()=> closeSheet(w);
+      w.querySelector('#rsGo').onclick = ()=>{
+        closeSheet(w);
+        const before = cloneData(pstate);
+        pstate = pClean(Object.assign(personalDefault(), dta));
+        saveLedger('personal'); render();
+        showUndoToast('Personal data restored', ()=>{ pstate = before; saveLedger('personal'); render(); });
+      };
+    });
+  });
+}
+// ===== WALLET IMPORT END =====
+
 // ===== BACKUP CORE START =====
-const APP_VERSION = '36';
+const APP_VERSION = '37';
 const BACKUP_APP_ID = '1705-finance';
 const LAST_BACKUP_KEY = 'last-backup-at';
 const BACKUP_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -4623,6 +4847,11 @@ function openSettingsSheet(){
         <div class="menu-value ${bs.stale ? 'warn' : ''}">${esc(bs.text)}</div>
         <div class="menu-chevron">›</div>
       </div>
+      <div class="menu-row" id="menuPersonalData">
+        <div class="menu-icon ic-person">${icn('user', 26)}</div>
+        <div class="menu-label">Personal data</div>
+        <div class="menu-chevron">›</div>
+      </div>
     </div>
     <div class="menu-group">
       <div class="menu-row destructive" id="menuSignOut">
@@ -4640,6 +4869,7 @@ function openSettingsSheet(){
     wrap.querySelector('#menuCategories').onclick = ()=>{ closeSheet(wrap); openManageCategoriesSheet(); };
     wrap.querySelector('#menuRecurring').onclick = ()=>{ closeSheet(wrap); openRecurringSheet(); };
     wrap.querySelector('#menuBackup').onclick = ()=>{ closeSheet(wrap); openBackupSheet(); };
+    wrap.querySelector('#menuPersonalData').onclick = ()=>{ closeSheet(wrap); openPersonalDataSheet(); };
     wrap.querySelector('#menuSignOut').onclick = ()=>{ closeSheet(wrap); signOutApp(); };
   });
 }
