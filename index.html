@@ -1070,6 +1070,18 @@
 .sync-pill.waiting, .sync-pill.offline, .sync-pill.error{ color:var(--danger); }
 .sync-pill.error{ border-color:var(--danger); }
 .sync-head.waiting .sync-head-icon, .sync-head.offline .sync-head-icon, .sync-head.error .sync-head-icon{ color:var(--danger); }
+
+  /* v36: personal ledger */
+  .add-group .add-chips{ flex-wrap:nowrap; overflow-x:auto; overflow-y:hidden; scrollbar-width:none; padding:5px 0; margin:-5px 0; }
+  .add-group .add-chips::-webkit-scrollbar{ display:none; }
+  .add-group .add-chips .achip{ flex:0 0 auto; }
+  .scope-note{ display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px 18px; }
+  .scope-note .sn-t b{ display:block; font-size:15px; font-weight:600; }
+  .scope-note .sn-t span{ display:block; font-size:13px; margin-top:2px; }
+  .rule-box{ background:var(--card, rgba(127,127,127,.12)); border:1.3px solid var(--line); border-radius:14px; padding:12px 14px; margin:0 0 14px; font:500 12.5px/1.5 ui-monospace, Menlo, Consolas, monospace; color:var(--label); white-space:pre-wrap; word-break:break-word; user-select:all; }
+  .scope-note .bc-link{ white-space:nowrap; flex:0 0 auto; }
+  .sheet-add:not(:has(#recSave)) #personChip #personChipText{ display:none; }
+  .sheet-add:not(:has(#recSave)) #personChip{ padding-right:7px; }
 </style>
 </head>
 <body>
@@ -1207,7 +1219,7 @@ let db = null;
 
 let state = defaultState();
 let lastRevealKey = null;
-let ui = { tab: 'finance', showBalance: false, view: 'home', spendFilter: { range: 'this_month', customStart: null, customEnd: null, categories: [] }, historyFilter: { query: '', range: 'all', customStart: null, customEnd: null, person: null, type: null, categories: [] }, foodFilter: 'unused', expenseTab: 'summary', trendOffset: 0 };
+let ui = { scope: (function(){ try{ return localStorage.getItem('ui-scope') === 'personal' ? 'personal' : 'family'; }catch(e){ return 'family'; } })(), tab: 'finance', showBalance: false, view: 'home', spendFilter: { range: 'this_month', customStart: null, customEnd: null, categories: [] }, historyFilter: { query: '', range: 'all', customStart: null, customEnd: null, person: null, type: null, categories: [] }, foodFilter: 'unused', expenseTab: 'summary', trendOffset: 0 };
 
 function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
 
@@ -1614,8 +1626,198 @@ async function restoreFromBackup(data){
 
 // ===== SYNC CORE END =====
 
+// ===== PERSONAL LEDGER START =====
+// Your own accounts, entries, budgets and recurring items. They live apart from the family document,
+// in a document that only your own sign-in is meant to read (the rule is shown in the app if needed).
+const PF_COLLECTION = 'personal-finance';
+const PF_RULE = 'match /personal-finance/{userId} {\n  allow read, write: if request.auth != null && request.auth.uid == userId;\n}';
+let puid = null, pdocRef = null, punsub = null, pRetryTimer = null, pRestartAt = 0;
+let pReady = false, pSaving = false, pReq = false, pStatus = 'idle', pLast = null;   // pStatus: idle loading saving saved offline denied error
+let pstate = personalDefault();
+
+function personalDefault(){ const d = defaultState(); d.categories = { expense: [], income: [] }; d.foodItems = []; d.settings = {}; return d; }
+function pClean(s){ const c = Object.assign({}, s); c.categories = { expense: [], income: [] }; c.foodItems = []; delete c._rev; return c; }
+function LG(){ return ui.scope === 'personal' ? pstate : state; }
+function ledgerByName(n){ return n === 'personal' ? pstate : state; }
+
+function pCacheKey(){ return 'pf-cache-' + (puid || 'local'); }
+function savePersonalCache(){ try{ localStorage.setItem(pCacheKey(), JSON.stringify({ state: pstate, last: pLast })); }catch(e){} }
+function loadPersonalCache(){
+  try{
+    const raw = localStorage.getItem(pCacheKey()); if(!raw) return;
+    const c = JSON.parse(raw);
+    if(c && c.state){ pstate = pClean(Object.assign(personalDefault(), c.state)); pLast = c.last || null; }
+  }catch(e){}
+}
+
+function startPersonalSync(){
+  if(!FIREBASE_CONFIGURED || !db || !puid) return;
+  if(punsub){ try{ punsub(); }catch(e){} punsub = null; }
+  if(!pdocRef) loadPersonalCache();
+  pdocRef = db.collection(PF_COLLECTION).doc(puid);
+  pStatus = 'loading';
+  try{
+    punsub = pdocRef.onSnapshot(personalHandle, (err)=>{
+      pStatus = (err && err.code === 'permission-denied') ? 'denied' : 'error';
+      pReady = true;
+      if(ui.scope === 'personal') render();
+    });
+  }catch(e){ pStatus = 'error'; pReady = true; }
+}
+function stopPersonalSync(){
+  if(punsub){ try{ punsub(); }catch(e){} punsub = null; }
+  pdocRef = null; pReady = false; pStatus = 'idle'; pLast = null; pstate = personalDefault(); puid = null; ui.scope = 'family';
+}
+function personalRestart(force){
+  if(!puid || !db) return;
+  if(!force && Date.now() - pRestartAt < 10000) return;
+  pRestartAt = Date.now(); startPersonalSync();
+}
+
+function personalHandle(snap){
+  const raw = snap.exists ? snap.data() : {};
+  const rev = raw._rev || 0;
+  const wasBad = (pStatus === 'denied' || pStatus === 'error');
+  pReady = true;
+  if(pLast && raw._rev !== undefined && rev <= (pLast._rev || 0)){
+    if(pStatus === 'loading' || wasBad) pStatus = 'saved';
+    personalFlush();
+    if(wasBad && ui.scope === 'personal') render();
+    return;
+  }
+  const incoming = pClean(Object.assign(personalDefault(), raw));
+  const base = pLast ? pClean(pLast) : personalDefault();
+  const merged = sameContent(pstate, base) ? incoming : pClean(mergeStates(base, pstate, incoming));
+  pLast = Object.assign(cloneData(incoming), { _rev: rev });
+  const changed = !sameContent(merged, pstate);
+  pstate = merged;
+  if(pStatus !== 'saving') pStatus = 'saved';
+  savePersonalCache();
+  if(!sameContent(merged, incoming)) personalSave();
+  if(ui.scope === 'personal' && (changed || wasBad || document.getElementById('pNote'))) render();
+}
+
+function personalSave(){
+  savePersonalCache();
+  if(!pdocRef || !pReady || pStatus === 'denied') return;
+  pReq = true;
+  if(!pSaving) personalLoop();
+}
+function personalFlush(){
+  if(!pdocRef || !pReady || pStatus === 'denied' || pSaving) return;
+  const base = pLast ? pClean(pLast) : personalDefault();
+  if(!sameContent(pstate, base)) personalSave();
+}
+async function personalLoop(){
+  pSaving = true; pStatus = 'saving';
+  try{
+    while(pReq){
+      pReq = false;
+      const snapLocal = cloneData(pstate);
+      const base = pLast ? pClean(cloneData(pLast)) : personalDefault();
+      if(typeof navigator !== 'undefined' && navigator.onLine === false){ pStatus = 'offline'; break; }
+      let committed;
+      try{
+        committed = await db.runTransaction(async (tx)=>{
+          const s = await tx.get(pdocRef);
+          const serverRaw = s.exists ? s.data() : {};
+          const merged = pClean(mergeStates(base, snapLocal, Object.assign(personalDefault(), serverRaw)));
+          const payload = Object.assign(cloneData(merged), { _rev: (serverRaw._rev || 0) + 1 });
+          tx.set(pdocRef, payload);
+          return payload;
+        });
+      }catch(e){
+        pStatus = (e && e.code === 'permission-denied') ? 'denied' : 'error';
+        if(pStatus === 'error' && !pRetryTimer) pRetryTimer = setTimeout(()=>{ pRetryTimer = null; personalFlush(); }, 20000);
+        break;
+      }
+      pLast = cloneData(committed);
+      const rebased = pClean(mergeStates(pClean(snapLocal), pstate, pClean(committed)));
+      if(!sameContent(rebased, pstate)){ pstate = rebased; if(ui.scope === 'personal') render(); }
+      pStatus = 'saved';
+      savePersonalCache();
+    }
+  } finally {
+    pSaving = false;
+    if(pStatus === 'saving') pStatus = 'saved';
+    if(ui.scope === 'personal' && (pStatus === 'denied' || pStatus === 'error' || document.getElementById('pNote'))) render();
+  }
+}
+document.addEventListener('visibilitychange', ()=>{
+  if(document.visibilityState !== 'visible') return;
+  if(pStatus === 'denied' || pStatus === 'error') personalRestart(); else personalFlush();
+});
+window.addEventListener('online', ()=>{ personalFlush(); });
+
+// Saves whichever ledger(s) an edit touched. 'both' = family and personal.
+function saveLedger(which){
+  which = which || ui.scope;
+  if(which === 'family' || which === 'both') saveState();
+  if(which === 'personal' || which === 'both') personalSave();
+}
+function setScope(s){
+  s = (s === 'personal') ? 'personal' : 'family';
+  if(ui.scope === s) return;
+  ui.scope = s;
+  try{ localStorage.setItem('ui-scope', s); }catch(e){}
+  if(s === 'personal' && (pStatus === 'denied' || pStatus === 'error')) personalRestart();
+  render();
+}
+
+// An entry saved to "Both" is two records joined by linkId, one in each ledger.
+function twinOf(t){
+  if(!t || !t.linkId) return null;
+  const name = ui.scope === 'personal' ? 'family' : 'personal';
+  const L2 = ledgerByName(name);
+  const x = L2.transactions.find(y=>y.linkId === t.linkId && y.id !== t.id);
+  return x ? { tx: x, ledger: L2, name } : null;
+}
+function syncTwin(t){
+  const tw = twinOf(t);
+  if(!tw) return;
+  applyTxEffects(tw.tx, -1, tw.ledger);
+  ['type', 'amount', 'category', 'person', 'note', 'date'].forEach(k=>{ tw.tx[k] = t[k]; });
+  applyTxEffects(tw.tx, 1, tw.ledger);
+}
+function requestDelete(txId){
+  const t = LG().transactions.find(x=>x.id === txId);
+  if(!t) return;
+  if(!twinOf(t)){ deleteTransactionWithUndo(txId); return; }
+  const other = ui.scope === 'personal' ? 'Family' : 'Personal';
+  showSheet(`<div class="sheet-title">Delete this entry?</div>
+    <div class="add-hint" style="margin:-4px 0 14px">It is also counted in ${other}.</div>
+    <button class="btn-secondary" id="delOne">Only here</button>
+    <button class="btn-secondary" id="delBoth">Delete from both</button>
+    <button class="btn-secondary" id="delCancel">Cancel</button>`, (w)=>{
+    w.querySelector('#delOne').onclick = ()=>{ closeSheet(w); deleteTransactionWithUndo(txId, false); };
+    w.querySelector('#delBoth').onclick = ()=>{ closeSheet(w); deleteTransactionWithUndo(txId, true); };
+    w.querySelector('#delCancel').onclick = ()=>{ closeSheet(w); };
+  });
+}
+
+function personalNoticeHtml(){
+  if(ui.scope !== 'personal' || (pStatus !== 'denied' && pStatus !== 'error')) return '';
+  const denied = pStatus === 'denied';
+  return `<div class="bc-card c-sage scope-note" id="pNote"><div class="sn-t"><b>${denied ? 'Saved on this phone only' : 'Not backed up right now'}</b><span>${denied ? 'Online storage for your personal data is not set up yet.' : 'Could not reach online storage. Will retry.'}</span></div><button class="bc-link" id="pNoteBtn">${denied ? 'Set up' : 'Retry'}${icn('nav-arrow-right')}</button></div>`;
+}
+function openPersonalFixSheet(){
+  showSheet(`<div class="sheet-title">Back up personal data</div>
+    <div class="add-hint" style="margin:-4px 0 12px">Your personal entries are saved on this phone. To also keep them online, only visible to your own sign-in, add this to the Firestore rules in the Firebase console (inside the <b>documents</b> block), then press Publish.</div>
+    <pre class="rule-box" id="ruleBox">${esc(PF_RULE)}</pre>
+    <button class="btn-primary" id="ruleCopy">Copy rule</button>
+    <button class="btn-secondary" id="ruleRetry">I added it, try again</button>`, (w)=>{
+    w.querySelector('#ruleCopy').onclick = ()=>{
+      const b = w.querySelector('#ruleCopy');
+      const done = ()=>{ b.textContent = 'Copied'; };
+      try{ navigator.clipboard.writeText(PF_RULE).then(done, done); }catch(e){ done(); }
+    };
+    w.querySelector('#ruleRetry').onclick = ()=>{ closeSheet(w); personalRestart(true); };
+  });
+}
+// ===== PERSONAL LEDGER END =====
+
 // ===== BACKUP CORE START =====
-const APP_VERSION = '35';
+const APP_VERSION = '36';
 const BACKUP_APP_ID = '1705-finance';
 const LAST_BACKUP_KEY = 'last-backup-at';
 const BACKUP_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -1749,8 +1951,8 @@ function csvCell(v){
 function transactionsToCsv(){
   const rows = [['Date', 'Type', 'Amount', 'Category', 'Person', 'Account', 'To/From']];
   sortedTransactions().forEach(t=>{
-    const acc = state.accounts.find(a=>a.id === t.accountId);
-    const toAccX = state.accounts.find(a=>a.id === t.toAccountId);
+    const acc = LG().accounts.find(a=>a.id === t.accountId);
+    const toAccX = LG().accounts.find(a=>a.id === t.toAccountId);
     rows.push([t.date, t.type === 'income' ? 'Income' : (t.type === 'transfer' ? 'Transfer' : 'Expense'), Number(t.amount), t.type === 'transfer' ? 'Transfer' : catInfo(t.type, t.category).label, personName(t.person), t.type === 'transfer' ? ((acc ? acc.name : '') + ' > ' + (toAccX ? toAccX.name : '')) : (acc ? acc.name : ''), t.note || '']);
   });
   return '\uFEFF' + rows.map(r=>r.map((c, i)=> i === 2 ? String(c) : csvCell(c)).join(',')).join('\r\n') + '\r\n';
@@ -2517,9 +2719,9 @@ function txEffects(t){
   }
   return t.accountId ? [[t.accountId, t.type === 'income' ? a : -a]] : [];
 }
-function applyTxEffects(t, dir){
+function applyTxEffects(t, dir, L){
   txEffects(t).forEach(function(e){
-    const acc = state.accounts.find(function(x){ return x.id === e[0]; });
+    const acc = (L || LG()).accounts.find(function(x){ return x.id === e[0]; });
     if(acc) acc.balance = Number(acc.balance) + e[1] * dir;
   });
 }
@@ -2537,9 +2739,11 @@ function ensureNewCats(){
   saveState();
 }
 
+let PICK_L = null;   // the form sets this when it needs the other ledger's accounts
 function openTransferPickerSheet(title, current, exclude, onPick){
+  const PL = PICK_L || LG(); PICK_L = null;
   const row = (a)=>`<div class="pick-row ${a.id === current ? 'active' : ''}" data-pick="${esc(a.id)}"><div class="pick-main"><b>${esc(a.name)}</b><small>${esc(fmt(a.balance))}</small></div><span class="pick-check"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></div>`;
-  const rows = state.accounts.filter(a=>a.id !== exclude).map(row);
+  const rows = PL.accounts.filter(a=>a.id !== exclude).map(row);
   showSheet(`<div class="sheet-title">${esc(title)}</div><div class="menu-group">${rows.join('')}</div>`, (w)=>{
     w.querySelectorAll('[data-pick]').forEach(r=>{ r.onclick = ()=>{ onPick(r.getAttribute('data-pick')); closeSheet(w); }; });
   });
@@ -2550,7 +2754,7 @@ function catInfo(type, id){
 function personName(key){ return key === 'p2' ? state.settings.person2 : state.settings.person1; }
 function personInitial(key){ return personName(key).trim().charAt(0).toUpperCase() || '?'; }
 
-function totalBalance(){ return state.accounts.reduce((s,a)=>s + Number(a.balance||0), 0); }
+function totalBalance(){ return LG().accounts.reduce((s,a)=>s + Number(a.balance||0), 0); }
 
 function isThisMonth(dateStr){
   const d = new Date(dateStr);
@@ -2601,7 +2805,7 @@ function filterLabel(filter){
 function filteredSpend(){
   const out = { p1:0, p2:0, all:0 };
   const filter = ui.spendFilter;
-  state.transactions.forEach(t=>{
+  LG().transactions.forEach(t=>{
     if(t.type!=='expense') return;
     if(!inFilterRange(t.date, filter)) return;
     if(filter.categories.length && !filter.categories.includes(t.category)) return;
@@ -2631,7 +2835,7 @@ function trendPeriodLabel(months){
 function trendDataForMonth(monthDate){
   const y = monthDate.getFullYear(), m = monthDate.getMonth();
   let all = 0, p1 = 0, p2 = 0;
-  state.transactions.forEach(t=>{
+  LG().transactions.forEach(t=>{
     if(t.type !== 'expense') return;
     const d = new Date(t.date+'T12:00:00');
     if(d.getFullYear()===y && d.getMonth()===m){
@@ -2675,7 +2879,7 @@ const PIE_COLORS = ['#000000', '#FF4C1F', '#A59CD2', '#D9E3D7', '#8F8300', 'rgba
 function categoryBreakdown(){
   const filter = ui.spendFilter;
   const totals = {};
-  state.transactions.forEach(t=>{
+  LG().transactions.forEach(t=>{
     if(t.type !== 'expense') return;
     if(!inFilterRange(t.date, filter)) return;
     totals[t.category] = (totals[t.category] || 0) + Number(t.amount);
@@ -2715,7 +2919,7 @@ function renderCategoryPie(){
 }
 
 function budgetSpent(categoryId){
-  return state.transactions.filter(t=>t.type==='expense' && t.category===categoryId && isThisMonth(t.date))
+  return LG().transactions.filter(t=>t.type==='expense' && t.category===categoryId && isThisMonth(t.date))
     .reduce((s,t)=>s+Number(t.amount),0);
 }
 
@@ -2734,11 +2938,12 @@ function txIconHtml(type, catId){
 
 function renderTxRow(t){
   const info = catInfo(t.type, t.category);
-  const acc = state.accounts.find(a=>a.id===t.accountId);
-  const toAcc = state.accounts.find(a=>a.id===t.toAccountId);
+  const acc = LG().accounts.find(a=>a.id===t.accountId);
+  const toAcc = LG().accounts.find(a=>a.id===t.toAccountId);
   const isTr = t.type === 'transfer';
   const title = isTr ? 'Transfer' : ((t.note && t.note.trim()) ? t.note.trim() : info.label);
-  const subParts = [personName(t.person)];
+  const subParts = ui.scope === 'personal' ? [] : [personName(t.person)];
+  if(ui.scope === 'personal' && t.type !== 'transfer' && t.note && t.note.trim()) subParts.push(info.label);
   if(isTr){ subParts.unshift((acc ? acc.name : 'Account') + ' → ' + (toAcc ? toAcc.name : 'Account')); }
   else if(t.accountId && acc){ subParts.push(acc.name); }
   return `<div class="row-wrap" data-tx="${t.id}">
@@ -2838,34 +3043,39 @@ function bindTxRows(container){
 }
 
 function swipeDelete(w, txId){
+  const t0 = LG().transactions.find(x=>x.id === txId);
+  if(t0 && twinOf(t0)){ closeSwipe(w); requestDelete(txId); return; }
   const h = w.offsetHeight;
   closeSwipe(w);
   w.style.height = h + 'px'; void w.offsetHeight; w.style.height = '0px'; w.classList.add('removed');   // fold the row away...
   setTimeout(()=> deleteTransactionWithUndo(txId), 240);                                              // ...then really delete it (with Undo)
 }
 function swipeAddAgain(txId){
-  const t = state.transactions.find(x=>x.id === txId);
+  const t = LG().transactions.find(x=>x.id === txId);
   if(!t) return;
   openAddTxSheet({ txType: t.type, person: t.person, accountId: t.accountId || null, toAccountId: t.toAccountId || null, prefill: { amount: t.amount, note: t.note, category: t.category, date: todayISO() } });
 }
 
 // Delete an entry (putting money back in its account) and offer Undo. Used by the entry screen and by swiping.
-function deleteTransactionWithUndo(txId){
-  const t = state.transactions.find(x=>x.id === txId);
+function deleteTransactionWithUndo(txId, withTwin){
+  const t = LG().transactions.find(x=>x.id === txId);
   if(!t) return;
-  const removed = t;
+  const nameA = ui.scope, tw = withTwin ? twinOf(t) : null;
+  const twId = tw ? tw.tx.id : null, twTx = tw ? tw.tx : null, nameB = tw ? tw.name : null;
   applyTxEffects(t, -1);
-  state.transactions = state.transactions.filter(x=>x.id !== txId);
-  saveState(); render();
-  showUndoToast('Transaction deleted', ()=>{
-    state.transactions.push(removed);
-    applyTxEffects(removed, 1);
-    saveState(); render();
+  LG().transactions = LG().transactions.filter(x=>x.id !== txId);
+  if(tw){ applyTxEffects(twTx, -1, tw.ledger); tw.ledger.transactions = tw.ledger.transactions.filter(x=>x.id !== twId); }
+  saveLedger(tw ? 'both' : nameA); render();
+  showUndoToast(tw ? 'Deleted from both' : 'Transaction deleted', ()=>{
+    const LA = ledgerByName(nameA);
+    LA.transactions.push(t); applyTxEffects(t, 1, LA);
+    if(tw){ const LB = ledgerByName(nameB); LB.transactions.push(twTx); applyTxEffects(twTx, 1, LB); }
+    saveLedger(tw ? 'both' : nameA); render();
   });
 }
 
 function sortedTransactions(){
-  return [...state.transactions].sort((a,b)=> new Date(b.date) - new Date(a.date) || (b.createdAt||0)-(a.createdAt||0));
+  return [...LG().transactions].sort((a,b)=> new Date(b.date) - new Date(a.date) || (b.createdAt||0)-(a.createdAt||0));
 }
 
 function historyRangeLabel(f){
@@ -2887,8 +3097,8 @@ function historyMatchesFilters(t){
   if(f.query){
     const q = f.query.toLowerCase();
     const info = catInfo(t.type, t.category);
-    const acc = state.accounts.find(a=>a.id===t.accountId);
-    const toAccS = state.accounts.find(a=>a.id===t.toAccountId);
+    const acc = LG().accounts.find(a=>a.id===t.accountId);
+    const toAccS = LG().accounts.find(a=>a.id===t.toAccountId);
     const haystack = [t.type === 'transfer' ? 'transfer' : info.label, personName(t.person), acc ? acc.name : '', toAccS ? toAccS.name : '', t.note || ''].join(' ').toLowerCase();
     if(!haystack.includes(q)) return false;
   }
@@ -2993,7 +3203,7 @@ function renderHistoryView(){
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
       Back
     </button>
-    <div class="history-title">All activity</div>
+    <div class="history-title">${ui.scope === 'personal' ? 'Personal activity' : 'All activity'}</div>
   </div>
   <div class="history-toolbar">
     <input type="text" id="historySearch" class="search-input" placeholder="Search category, person, note" value="${esc(ui.historyFilter.query)}">
@@ -3040,7 +3250,7 @@ function render(){
   const spend = filteredSpend();
   const cur = esc(state.settings.currency);
   const heroPx = (s, base)=>{ const n = String(s).length; return n > 15 ? base - 18 : n > 13 ? base - 12 : n > 11 ? base - 6 : base; };
-  let html = '';
+  let html = `<div class="bc-pagetabs" id="scopeTabs"><button class="bc-pill ${ui.scope === 'family' ? 'on' : ''}" data-scope="family">Family</button><button class="bc-pill ${ui.scope === 'personal' ? 'on' : ''}" data-scope="personal">Personal</button></div>${personalNoticeHtml()}`;
 
   // ----- Total balance, with the accounts as chips -----
   const balStr = ui.showBalance ? fmtN(bal) : '••••••';
@@ -3048,14 +3258,14 @@ function render(){
     <div class="bc-head"><span class="bc-pill static">Total balance</span><button class="bc-iconbtn" id="eyeBtn" aria-label="Show or hide balances">${icn(ui.showBalance ? 'eye' : 'eye-closed')}</button></div>
     <div class="bc-hero" style="font-size:${heroPx(balStr, 54)}px"><small>${cur}</small>${balStr}</div>
     <div class="bc-hs bc-chips" style="margin-top:22px">
-      ${state.accounts.map(a=>`<span class="bc-chip" data-account="${a.id}"><span>${esc(a.name)}</span><b>${ui.showBalance ? esc(fmtN(a.balance)) : '••••'}</b></span>`).join('')}
-      <span class="bc-chip add" id="addAccountCard">${icn('plus')}<span>${state.accounts.length === 0 ? 'Add your first account' : 'Add account'}</span></span>
+      ${LG().accounts.map(a=>`<span class="bc-chip" data-account="${a.id}"><span>${esc(a.name)}</span><b>${ui.showBalance ? esc(fmtN(a.balance)) : '••••'}</b></span>`).join('')}
+      <span class="bc-chip add" id="addAccountCard">${icn('plus')}<span>${LG().accounts.length === 0 ? 'Add your first account' : 'Add account'}</span></span>
     </div>
   </div>`;
 
   // ----- Needs you: due entries, food that is about to expire, the backup reminder -----
   const needs = [];
-  const dueList = dueRecurring(state.recurring);
+  const dueList = dueRecurring(LG().recurring);
   dueList.forEach(r=>{
     const info = catInfo(r.type, r.category);
     const lbl = dateLabel(r.nextDue);
@@ -3071,7 +3281,7 @@ function render(){
     const tone = expiryLabel(i.expiryDate).tone;
     return tone === 'red' || tone === 'orange';
   });
-  if(expiringItems.length > 0){
+  if(ui.scope === 'family' && expiringItems.length > 0){
     needs.push(`<div class="bc-item" id="expiryBanner">
       <div class="bc-itop">${icn('alarm', 26)}<span class="bc-sub">Food</span></div>
       <div class="bc-big2">${expiringItems.length} item${expiringItems.length===1?'':'s'} need${expiringItems.length===1?'s':''} attention</div>
@@ -3081,7 +3291,7 @@ function render(){
   let backupSnoozeUntil = 0;
   try{ backupSnoozeUntil = Number(localStorage.getItem('backup-snooze-until')) || 0; }catch(e){}
   const lastBackup = getLastBackupAt();
-  if(shouldShowBackupReminder(lastBackup, backupSnoozeUntil)){
+  if(ui.scope === 'family' && shouldShowBackupReminder(lastBackup, backupSnoozeUntil)){
     const backupDays = (lastBackup && !isNaN(lastBackup.getTime())) ? Math.floor((Date.now() - lastBackup.getTime()) / 86400000) : null;
     needs.push(`<div class="bc-item" id="backupBanner">
       <div class="bc-itop">${icn('download', 26)}<span class="bc-sub">Backup</span></div>
@@ -3099,7 +3309,7 @@ function render(){
 
   // ----- Expenses: Summary / Trend / Categories -----
   const trendMonths = getTrendMonths();
-  const cmp = ui.expenseTab === 'summary' ? comparePeriods(state.transactions, ui.spendFilter) : null;
+  const cmp = ui.expenseTab === 'summary' ? comparePeriods(LG().transactions, ui.spendFilter) : null;
   const cmpHtml = (c, long)=>{
     if(!c || !c.change) return '';
     const ch = c.change, label = esc(long ? cmp.label : cmp.short);
@@ -3117,7 +3327,7 @@ function render(){
   if(ui.expenseTab === 'summary'){
     expBody = `<div class="bc-line" style="margin-top:22px"><span class="bc-sub">${esc(filterLabel(ui.spendFilter))}</span></div>
       <div id="spendAllCard" style="cursor:pointer"><div class="bc-hero" style="margin-top:8px; font-size:${heroPx(allStr, 52)}px"><small>${cur}</small>${allStr}</div>${cmpHtml(cmp && cmp.all, true)}</div>
-      <div style="margin-top:18px">${shareRow('spendCardP1', state.settings.person1, spend.p1 || 0, cmp && cmp.p1)}${shareRow('spendCardP2', state.settings.person2, spend.p2 || 0, cmp && cmp.p2)}</div>`;
+      ${ui.scope === 'personal' ? '' : `<div style="margin-top:18px">${shareRow('spendCardP1', state.settings.person1, spend.p1 || 0, cmp && cmp.p1)}${shareRow('spendCardP2', state.settings.person2, spend.p2 || 0, cmp && cmp.p2)}</div>`}`;
   } else if(ui.expenseTab === 'trend'){
     expBody = `<div class="bc-sub" style="margin-top:22px">${esc(trendPeriodLabel(trendMonths))}</div>${renderTrendChart(trendMonths)}`;
   } else {
@@ -3135,11 +3345,11 @@ function render(){
 
   // ----- Budgets -----
   html += `<div class="bc-card c-sage"><div class="bc-head"><span class="bc-pill static">Budgets</span><button class="bc-iconbtn" id="addBudgetBtn" aria-label="Add budget">${icn('plus')}</button></div>`;
-  if(state.budgets.length === 0){
+  if(LG().budgets.length === 0){
     html += `<div class="bc-empty">No budgets yet. Set a monthly limit per category.</div>`;
   } else {
     html += `<div style="margin-top:10px">`;
-    state.budgets.forEach(b=>{
+    LG().budgets.forEach(b=>{
       const spent = budgetSpent(b.category);
       const pace = budgetPace(b.limit, spent);
       const pct = Math.min(100, Math.round((spent / Math.max(1,b.limit))*100));
@@ -3453,6 +3663,9 @@ function openFoodFormSheet(existing, prefill){
 
 function attachHomeListeners(){
   document.getElementById('eyeBtn').onclick = ()=>{ ui.showBalance = !ui.showBalance; render(); };
+  document.querySelectorAll('#scopeTabs [data-scope]').forEach(b=>{ b.onclick = ()=> setScope(b.getAttribute('data-scope')); });
+  const pnBtn = document.getElementById('pNoteBtn');
+  if(pnBtn) pnBtn.onclick = ()=>{ if(pStatus === 'denied') openPersonalFixSheet(); else personalRestart(true); };
   const expiryBanner = document.getElementById('expiryBanner');
   if(expiryBanner) expiryBanner.onclick = ()=> switchTab('food');
   const backupBanner = document.getElementById('backupBanner');
@@ -3690,14 +3903,14 @@ function openAddAccountSheet(){
       const name = wrap.querySelector('#accName').value.trim();
       const bal = parseFloat(wrap.querySelector('#accBalance').value || '0');
       if(!name){ wrap.querySelector('#accErr').textContent = 'Enter an account name.'; return; }
-      state.accounts.push({ id: uid(), name, type, balance: isNaN(bal)?0:bal });
-      saveState(); render(); closeSheet(wrap);
+      LG().accounts.push({ id: uid(), name, type, balance: isNaN(bal)?0:bal });
+      saveLedger(); render(); closeSheet(wrap);
     };
   });
 }
 
 function openEditAccountSheet(accountId){
-  const acc = state.accounts.find(a=>a.id===accountId);
+  const acc = LG().accounts.find(a=>a.id===accountId);
   if(!acc) return;
   const html = `
     <div class="sheet-title">Edit account</div>
@@ -3725,16 +3938,16 @@ function openEditAccountSheet(accountId){
       const bal = parseFloat(wrap.querySelector('#accBalance').value || '0');
       if(!name){ wrap.querySelector('#accErr').textContent = 'Enter an account name.'; return; }
       acc.name = name; acc.type = type; acc.balance = isNaN(bal)?0:bal;
-      saveState(); render(); closeSheet(wrap);
+      saveLedger(); render(); closeSheet(wrap);
     };
     wrap.querySelector('#accDelete').onclick = ()=>{
-      const idx = state.accounts.findIndex(a=>a.id===accountId);
-      const removed = idx >= 0 ? state.accounts[idx] : null;
-      state.accounts = state.accounts.filter(a=>a.id!==accountId);
-      saveState(); render(); closeSheet(wrap);
+      const idx = LG().accounts.findIndex(a=>a.id===accountId);
+      const removed = idx >= 0 ? LG().accounts[idx] : null;
+      LG().accounts = LG().accounts.filter(a=>a.id!==accountId);
+      saveLedger(); render(); closeSheet(wrap);
       if(removed) showUndoToast('Account deleted', ()=>{
-        state.accounts.splice(Math.min(idx, state.accounts.length), 0, removed);
-        saveState(); render();
+        LG().accounts.splice(Math.min(idx, LG().accounts.length), 0, removed);
+        saveLedger(); render();
       });
     };
   });
@@ -3742,9 +3955,10 @@ function openEditAccountSheet(accountId){
 
 // ---------- ADD TRANSACTION ----------
 function openAccountPickerSheet(current, skip, txType, onPick){
+  const PL = PICK_L || LG(); PICK_L = null;
   const row = (id, title, sub, active)=>`<div class="pick-row ${active ? 'active' : ''}" data-pick="${esc(id)}"><div class="pick-main"><b>${esc(title)}</b><small>${esc(sub)}</small></div><span class="pick-check"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></span></div>`;
   const rows = [row('__none__', 'No account', 'Only record it. No balance changes', skip)]
-    .concat(state.accounts.map(a=>row(a.id, a.name, fmt(a.balance) + ' · will go ' + (txType === 'expense' ? 'down' : 'up'), !skip && a.id === current)));
+    .concat(PL.accounts.map(a=>row(a.id, a.name, fmt(a.balance) + ' · will go ' + (txType === 'expense' ? 'down' : 'up'), !skip && a.id === current)));
   showSheet(`<div class="sheet-title">${txType === 'expense' ? 'Pay from' : 'Add to'}</div><div class="menu-group">${rows.join('')}</div>`, (w)=>{
     w.querySelectorAll('[data-pick]').forEach(r=>{ r.onclick = ()=>{ onPick(r.getAttribute('data-pick')); closeSheet(w); }; });
   });
@@ -3752,17 +3966,23 @@ function openAccountPickerSheet(current, skip, txType, onPick){
 
 function openAddTxSheet(opts){
   opts = opts || {};
+  const homeL = LG();   // the ledger a recurring entry belongs to
+  let target = opts.editingTx ? ui.scope : (opts.target || ui.scope);   // family | personal | both
+  const L = ()=> (target === 'family' ? state : pstate);
+  const saveScope = ()=> (opts.editingTx && opts.editingTx.linkId) ? 'both' : target;
   const editingTx = opts.editingTx || null;
   const prefill = editingTx ? { amount: editingTx.amount, note: editingTx.note, date: editingTx.date } : (opts.prefill || {});
   let txType = editingTx ? editingTx.type : (opts.txType || 'expense');
-  let category = editingTx ? editingTx.category : (prefill.category || mostUsedCategory(state.transactions, txType, allCats(txType)) || allCats(txType)[0].id);
+  let category = editingTx ? editingTx.category : (prefill.category || mostUsedCategory(L().transactions, txType, allCats(txType)) || allCats(txType)[0].id);
   let person = editingTx ? editingTx.person : (opts.person || getDefaultPerson());
-  const presetAcc = (!editingTx && opts.accountId !== undefined) ? (state.accounts.find(a=>a.id === opts.accountId) ? opts.accountId : null) : undefined;
-  let skipAccount = editingTx ? !editingTx.accountId : (presetAcc !== undefined ? !presetAcc : (txType === 'expense' ? true : state.accounts.length === 0));
-  let accountId = editingTx ? (editingTx.accountId || (state.accounts.length ? state.accounts[0].id : null)) : (presetAcc ? presetAcc : (state.accounts.length ? state.accounts[0].id : null));
+  const lastPAcc = ()=>{ try{ return localStorage.getItem('last-pacc'); }catch(e){ return null; } };
+  const pickDefaultAccount = ()=>{ const l = L().accounts; return (target !== 'family' && l.find(a=>a.id === lastPAcc())) ? lastPAcc() : (l.length ? l[0].id : null); };
+  const presetAcc = (!editingTx && opts.accountId !== undefined) ? (L().accounts.find(a=>a.id === opts.accountId) ? opts.accountId : null) : undefined;
+  let skipAccount = editingTx ? !editingTx.accountId : (presetAcc !== undefined ? !presetAcc : ((txType === 'expense' && target === 'family') ? true : L().accounts.length === 0));
+  let accountId = editingTx ? (editingTx.accountId || (L().accounts.length ? L().accounts[0].id : null)) : (presetAcc ? presetAcc : pickDefaultAccount());
   let toAccountId = editingTx ? (editingTx.toAccountId || null) : (opts.toAccountId || null);
   const ensureTransferAccounts = ()=>{
-    const ids = state.accounts.map(a=>a.id);
+    const ids = L().accounts.map(a=>a.id);
     if(ids.indexOf(accountId) < 0) accountId = ids[0] || null;
     if(ids.indexOf(toAccountId) < 0 || toAccountId === accountId) toAccountId = ids.find(i=>i !== accountId) || null;
   };
@@ -3783,10 +4003,18 @@ function openAddTxSheet(opts){
   const KEYS = ['1','2','3','4','5','6','7','8','9','000','0','back'];
 
   function sizeClass(shown){ return shown.length > 12 ? ' sm' : shown.length > 9 ? ' md' : ''; }
+  function scopeChipHtml(){
+    if(txType === 'transfer') return '';
+    if(editingTx && !editingTx.linkId) return '';
+    const cur = editingTx ? 'both' : target;
+    const lab = { family: 'Family', both: 'Both', personal: 'Just me' }[cur];
+    const ic = { family: 'home-alt', both: 'data-transfer-both', personal: 'user' }[cur];
+    return '<button type="button" class="achip" id="scopeChip" aria-label="Counts toward: ' + lab + '">' + icn(ic) + '<span id="scopeChipText">' + lab + '</span></button>';
+  }
 
   function bodyHtml(){
-    const cats = categoriesByUsage(state.transactions, txType, allCats(txType));
-    const acc = state.accounts.find(a=>a.id === accountId);
+    const cats = categoriesByUsage(L().transactions, txType, allCats(txType));
+    const acc = L().accounts.find(a=>a.id === accountId);
     const accLabel = (skipAccount || !acc) ? 'Account' : acc.name;
     const shown = formatDigits(digits, CURRENCY_LOCALE);
     return `
@@ -3804,8 +4032,8 @@ function openAddTxSheet(opts){
         ${editingTx ? '<div class="add-caption">Editing entry</div>' : ''}
         <div class="amount-line${sizeClass(shown)}" id="amtLine"><span class="cur">${esc(state.settings.currency)}</span><span class="val num ${digits ? '' : 'zero'}" id="amtVal">${shown}</span><span class="caret"></span></div>
       </div>
-      <div class="add-group${txType === 'transfer' ? ' is-hidden' : ''}" role="group" aria-label="What for">
-        <div class="add-glabel">${txType === 'expense' ? 'What for' : 'What from'}</div>
+      <div class="add-group${txType === 'transfer' ? ' is-hidden' : ''}" role="group" aria-label="Category">
+        <div class="add-glabel">${txType === 'expense' ? 'Category' : 'Category'}</div>
       <div class="add-tiles" id="catGrid">
         ${cats.map(c=>`<button type="button" class="cat-chip ${c.id===category?'active':''}" data-cat="${esc(c.id)}"><span class="sq">${catIconHtml(c, 19)}</span><span class="lb">${esc(c.label)}</span></button>`).join('')}
       </div>
@@ -3814,16 +4042,17 @@ function openAddTxSheet(opts){
       </div>
       <div class="add-group${txType === 'transfer' ? '' : ' is-hidden'}" role="group" aria-label="Move money">
         <div class="add-glabel">Move money</div>
-        ${state.accounts.length < 2 ? '<div class="add-hint">Add a second account to move money between accounts.</div>' : `
-        <button type="button" class="add-pick" id="fromChip"><span class="pk-l">From</span><span class="pk-v" id="fromText">${esc((state.accounts.find(a=>a.id === accountId) || {}).name || '–')}</span><span class="pk-s" id="fromBal">${esc(fmt((state.accounts.find(a=>a.id === accountId) || {}).balance))}</span></button>
-        <button type="button" class="add-pick" id="toChip"><span class="pk-l">To</span><span class="pk-v" id="toText">${esc((state.accounts.find(a=>a.id === toAccountId) || {}).name || '–')}</span><span class="pk-s" id="toBal">${esc(fmt((state.accounts.find(a=>a.id === toAccountId) || {}).balance))}</span></button>`}
+        ${L().accounts.length < 2 ? '<div class="add-hint">Add a second account to move money between accounts.</div>' : `
+        <button type="button" class="add-pick" id="fromChip"><span class="pk-l">From</span><span class="pk-v" id="fromText">${esc((L().accounts.find(a=>a.id === accountId) || {}).name || '–')}</span><span class="pk-s" id="fromBal">${esc(fmt((L().accounts.find(a=>a.id === accountId) || {}).balance))}</span></button>
+        <button type="button" class="add-pick" id="toChip"><span class="pk-l">To</span><span class="pk-v" id="toText">${esc((L().accounts.find(a=>a.id === toAccountId) || {}).name || '–')}</span><span class="pk-s" id="toBal">${esc(fmt((L().accounts.find(a=>a.id === toAccountId) || {}).balance))}</span></button>`}
       </div>
-      <div class="add-group" role="group" aria-label="Who, when, account">
-        <div class="add-glabel">${(state.accounts.length && txType !== 'transfer') ? 'Who, when, account' : 'Who and when'}</div>
+      <div class="add-group" role="group" aria-label="Details">
+        <div class="add-glabel">${(L().accounts.length && txType !== 'transfer') ? 'Details' : 'Details'}</div>
       <div class="add-chips">
-        <button type="button" class="achip" id="personChip"><span class="dot ${person}">${esc(personInitial(person))}</span><span id="personChipText">${esc(person === 'p1' ? state.settings.person1 : state.settings.person2)}</span></button>
+        <button type="button" class="achip" id="personChip" aria-label="Who: ${esc(person === 'p1' ? state.settings.person1 : state.settings.person2)}"><span class="dot ${person}">${esc(personInitial(person))}</span><span id="personChipText">${esc(person === 'p1' ? state.settings.person1 : state.settings.person2)}</span></button>
         <label class="achip" id="dateChip">${CAL}<span id="dateChipText">${esc(shortDateLabel(dateVal))}</span><input type="date" id="txDate" value="${esc(dateVal)}"></label>
-        ${(state.accounts.length && txType !== 'transfer') ? `<button type="button" class="achip ${skipAccount ? 'muted' : ''}" id="accChip">${CARD}<span id="accChipText">${esc(accLabel)}</span></button>` : ''}
+        ${(L().accounts.length && txType !== 'transfer') ? `<button type="button" class="achip ${skipAccount ? 'muted' : ''}" id="accChip">${CARD}<span id="accChipText">${esc(accLabel)}</span></button>` : ''}
+        ${scopeChipHtml()}
       </div>
       </div>
       <div class="field-error" id="txErr"></div>
@@ -3872,7 +4101,7 @@ function openAddTxSheet(opts){
     // ----- place + suggestions: your usual places are one tap away -----
     function showSuggestions(){
       if(sugsHidden || (editingTx && !noteFocused)){ sugBox.style.display = 'none'; return; }
-      const list = noteSuggestions(state.transactions, txType, noteInput.value, allCats(txType).map(c=>c.id), 5);
+      const list = noteSuggestions(L().transactions, txType, noteInput.value, allCats(txType).map(c=>c.id), 5);
       if(!list.length){ sugBox.style.display = 'none'; return; }
       sugBox.innerHTML = list.map((s, i)=>`<button type="button" class="sug" data-sug="${i}">${esc(s.note)}<small>${esc(fmt(s.amount))}</small></button>`).join('');
       sugBox.style.display = '';
@@ -3907,14 +4136,31 @@ function openAddTxSheet(opts){
         if(next === txType) return;
         noteVal = noteInput.value; dateVal = wrap.querySelector('#txDate').value || dateVal;
         txType = next;
-        category = mostUsedCategory(state.transactions, txType, allCats(txType)) || allCats(txType)[0].id;
-        skipAccount = txType === 'expense' ? true : state.accounts.length === 0;
+        if(txType === 'transfer' && target === 'both') target = ui.scope === 'personal' ? 'personal' : 'family';
+        category = mostUsedCategory(L().transactions, txType, allCats(txType)) || allCats(txType)[0].id;
+        skipAccount = (txType === 'expense' && target === 'family') ? true : L().accounts.length === 0;
         if(txType === 'transfer') ensureTransferAccounts();
         sugsHidden = false;
         wrap.querySelector('#addBody').innerHTML = bodyHtml();
         bind(wrap);
       };
     });
+    const applyTarget = (next)=>{
+      if(next === target) return;
+      noteVal = noteInput.value; dateVal = wrap.querySelector('#txDate').value || dateVal;
+      target = next;
+      accountId = pickDefaultAccount();
+      skipAccount = (txType === 'expense' && target === 'family') ? true : L().accounts.length === 0;
+      sugsHidden = false;
+      wrap.querySelector('#addBody').innerHTML = bodyHtml();
+      bind(wrap);
+    };
+    const scopeChip = wrap.querySelector('#scopeChip');
+    if(scopeChip && !editingTx) scopeChip.onclick = ()=>{
+      showSheet('<div class="sheet-title">Counts toward</div><button class="btn-secondary" data-v="family">Family</button><button class="btn-secondary" data-v="both">Both (same amount in each)</button><button class="btn-secondary" data-v="personal">Just me</button>', (w)=>{
+        w.querySelectorAll('[data-v]').forEach(b=>{ b.onclick = ()=>{ closeSheet(w); applyTarget(b.getAttribute('data-v')); }; });
+      });
+    };
     wrap.querySelectorAll('#catGrid .cat-chip').forEach(chip=>{
       chip.onclick = ()=>{ category = chip.getAttribute('data-cat'); wrap.querySelectorAll('#catGrid .cat-chip').forEach(c=>c.classList.toggle('active', c === chip)); };
     });
@@ -3928,11 +4174,13 @@ function openAddTxSheet(opts){
       dateVal = e.target.value || todayISO();
       wrap.querySelector('#dateChipText').textContent = shortDateLabel(dateVal);
     };
+    const pickA = (cb)=>{ PICK_L = L(); openAccountPickerSheet(accountId, skipAccount, txType, cb); };
+    const pickT = (title, cur, cb)=>{ PICK_L = L(); openTransferPickerSheet(title, cur, null, cb); };
     const accChip = wrap.querySelector('#accChip');
     if(accChip){
-      accChip.onclick = ()=> openAccountPickerSheet(accountId, skipAccount, txType, (id)=>{
+      accChip.onclick = ()=> pickA((id)=>{
         if(id === '__none__'){ skipAccount = true; } else { skipAccount = false; accountId = id; }
-        const acc = state.accounts.find(a=>a.id === accountId);
+        const acc = L().accounts.find(a=>a.id === accountId);
         wrap.querySelector('#accChipText').textContent = (skipAccount || !acc) ? 'Account' : acc.name;
         accChip.classList.toggle('muted', skipAccount);
       });
@@ -3940,17 +4188,17 @@ function openAddTxSheet(opts){
 
     // transfers: choose the two accounts
     const refreshTransfer = ()=>{
-      const f = state.accounts.find(a=>a.id === accountId), t2 = state.accounts.find(a=>a.id === toAccountId);
+      const f = L().accounts.find(a=>a.id === accountId), t2 = L().accounts.find(a=>a.id === toAccountId);
       const set = (id, v)=>{ const el = wrap.querySelector(id); if(el) el.textContent = v; };
       set('#fromText', f ? f.name : '–'); set('#fromBal', f ? fmt(f.balance) : '');
       set('#toText', t2 ? t2.name : '–'); set('#toBal', t2 ? fmt(t2.balance) : '');
     };
     const fromChip = wrap.querySelector('#fromChip'), toChip = wrap.querySelector('#toChip');
-    if(fromChip) fromChip.onclick = ()=> openTransferPickerSheet('Move from', accountId, null, (id)=>{
-      accountId = id; if(toAccountId === id) toAccountId = (state.accounts.find(a=>a.id !== id) || {}).id || null; refreshTransfer();
+    if(fromChip) fromChip.onclick = ()=> pickT('Move from', accountId, (id)=>{
+      accountId = id; if(toAccountId === id) toAccountId = (L().accounts.find(a=>a.id !== id) || {}).id || null; refreshTransfer();
     });
-    if(toChip) toChip.onclick = ()=> openTransferPickerSheet('Move to', toAccountId, null, (id)=>{
-      toAccountId = id; if(accountId === id) accountId = (state.accounts.find(a=>a.id !== id) || {}).id || null; refreshTransfer();
+    if(toChip) toChip.onclick = ()=> pickT('Move to', toAccountId, (id)=>{
+      toAccountId = id; if(accountId === id) accountId = (L().accounts.find(a=>a.id !== id) || {}).id || null; refreshTransfer();
     });
 
     // keep the chosen tile in view when it is further along the row
@@ -3967,21 +4215,21 @@ function openAddTxSheet(opts){
       const date = wrap.querySelector('#txDate').value || todayISO();
       if(!amount || amount <= 0){ wrap.querySelector('#txErr').textContent = 'Enter an amount greater than 0.'; return; }
       if(txType === 'transfer'){
-        if(state.accounts.length < 2 || !accountId || !toAccountId){ wrap.querySelector('#txErr').textContent = 'Add two accounts to move money.'; return; }
+        if(L().accounts.length < 2 || !accountId || !toAccountId){ wrap.querySelector('#txErr').textContent = 'Add two accounts to move money.'; return; }
         if(accountId === toAccountId){ wrap.querySelector('#txErr').textContent = 'Pick two different accounts.'; return; }
         if(editingTx){
           applyTxEffects(editingTx, -1);
           Object.assign(editingTx, { type: 'transfer', amount, category: 'transfer', person, accountId, toAccountId, note: '', date });
-          applyTxEffects(editingTx, 1);
+          applyTxEffects(editingTx, 1); delete editingTx.linkId;
         } else {
           const nt = { id: uid(), type: 'transfer', amount, category: 'transfer', person, accountId, toAccountId, note: '', date, createdAt: Date.now() };
-          state.transactions.push(nt); applyTxEffects(nt, 1); rememberPerson(person);
+          L().transactions.push(nt); applyTxEffects(nt, 1, L()); rememberPerson(person);
         }
-        saveState(); render(); closeSheet(wrap); return;
+        saveLedger(saveScope()); render(); closeSheet(wrap); return;
       }
       let acc = null;
-      if(!skipAccount && state.accounts.length){
-        acc = state.accounts.find(a=>a.id === accountId);
+      if(!skipAccount && L().accounts.length){
+        acc = L().accounts.find(a=>a.id === accountId);
         if(!acc){ wrap.querySelector('#txErr').textContent = 'Select an account.'; return; }
       }
       if(editingTx){
@@ -3990,32 +4238,39 @@ function openAddTxSheet(opts){
         editingTx.accountId = acc ? acc.id : null; editingTx.note = note; editingTx.date = date;
         delete editingTx.toAccountId;
         applyTxEffects(editingTx, 1);
+        syncTwin(editingTx);
       } else {
         const ntx = { id: uid(), type: txType, amount, category, person, accountId: acc ? acc.id : null, note, date, createdAt: Date.now() };
-        state.transactions.push(ntx); applyTxEffects(ntx, 1);
+        if(target === 'both'){
+          ntx.linkId = uid();
+          state.transactions.push(Object.assign({}, ntx, { id: uid(), accountId: null }));   // the family copy never touches an account
+          pstate.transactions.push(ntx); applyTxEffects(ntx, 1, pstate);
+        } else { L().transactions.push(ntx); applyTxEffects(ntx, 1, L()); }
+        if(target !== 'family' && acc){ try{ localStorage.setItem('last-pacc', acc.id); }catch(e){} }
         rememberPerson(person);
         if(opts.recurringId){
-          const rr = (state.recurring || []).find(x=>x.id === opts.recurringId);
+          const rr = (homeL.recurring || []).find(x=>x.id === opts.recurringId);
           if(rr) rr.nextDue = nextOccurrence(rr, rr.nextDue);
         }
       }
-      saveState(); render(); closeSheet(wrap);
+      saveLedger(saveScope()); render(); closeSheet(wrap);
     };
   }
 }
 
 
 function openTxDetailSheet(txId){
-  const t = state.transactions.find(x=>x.id===txId);
+  const t = LG().transactions.find(x=>x.id===txId);
   if(!t) return;
   const info = catInfo(t.type, t.category);
-  const acc = state.accounts.find(a=>a.id===t.accountId);
+  const acc = LG().accounts.find(a=>a.id===t.accountId);
   const html = `
     <div class="bc-head" style="margin-top:2px"><span class="bc-pill static" style="color:var(--label)">${t.type === 'transfer' ? icn('data-transfer-both', 19) + 'Transfer' : catIconHtml(info, 19) + esc(info.label)}</span></div>
     <div class="bc-hero" style="font-size:64px; color:var(--label)"><small>${t.type==='income'?'+':(t.type==='transfer'?'':'−')}${esc(state.settings.currency)}</small>${esc(fmtN(t.amount))}</div>
     <div class="bc-card c-sage" style="margin-top:22px; padding-top:8px; padding-bottom:10px">
-      <div class="bc-kv"><span class="l">Added by</span><span class="v">${esc(personName(t.person))}</span></div>
-      ${t.type === 'transfer' ? `<div class="bc-kv"><span class="l">From</span><span class="v">${esc(acc ? acc.name : '–')}</span></div><div class="bc-kv"><span class="l">To</span><span class="v">${esc((state.accounts.find(a=>a.id===t.toAccountId) || {}).name || '–')}</span></div>` : `<div class="bc-kv"><span class="l">Account</span><span class="v">${esc(acc ? acc.name : '–')}</span></div>`}
+      ${ui.scope === 'personal' ? '' : `<div class="bc-kv"><span class="l">Added by</span><span class="v">${esc(personName(t.person))}</span></div>`}
+      ${twinOf(t) ? `<div class="bc-kv"><span class="l">Also in</span><span class="v">${ui.scope === 'personal' ? 'Family' : 'Personal'}</span></div>` : ''}
+      ${t.type === 'transfer' ? `<div class="bc-kv"><span class="l">From</span><span class="v">${esc(acc ? acc.name : '–')}</span></div><div class="bc-kv"><span class="l">To</span><span class="v">${esc((LG().accounts.find(a=>a.id===t.toAccountId) || {}).name || '–')}</span></div>` : `<div class="bc-kv"><span class="l">Account</span><span class="v">${esc(acc ? acc.name : '–')}</span></div>`}
       <div class="bc-kv"><span class="l">Date</span><span class="v">${esc(new Date(t.date + 'T12:00:00').toLocaleDateString('en-GB', { weekday:'short', day:'numeric', month:'short', year:'numeric' }))}</span></div>
       ${t.note ? `<div class="bc-kv"><span class="l">${t.type==='expense' ? 'To' : 'From'}</span><span class="v">${esc(t.note)}</span></div>` : ''}
     </div>
@@ -4040,14 +4295,14 @@ function openTxDetailSheet(txId){
     };
     wrap.querySelector('#txDelete').onclick = ()=>{
       closeSheet(wrap);
-      deleteTransactionWithUndo(txId);
+      requestDelete(txId);
     };
   });
 }
 
 // ---------- BUDGETS ----------
 function openAddBudgetSheet(){
-  const usedCats = state.budgets.map(b=>b.category);
+  const usedCats = LG().budgets.map(b=>b.category);
   const available = state.categories.expense.filter(c=>!usedCats.includes(c.id));
   if(available.length===0){
     showSheet(`<div class="sheet-title">Add budget</div><div class="empty-state">Every category already has a budget.</div>`);
@@ -4072,14 +4327,14 @@ function openAddBudgetSheet(){
     wrap.querySelector('#bSave').onclick = ()=>{
       const limit = parseFloat(wrap.querySelector('#bLimit').value || '0');
       if(!limit || limit<=0){ wrap.querySelector('#bErr').textContent = 'Enter a limit greater than 0.'; return; }
-      state.budgets.push({ id: uid(), category, limit });
-      saveState(); render(); closeSheet(wrap);
+      LG().budgets.push({ id: uid(), category, limit });
+      saveLedger(); render(); closeSheet(wrap);
     };
   });
 }
 
 function openEditBudgetSheet(budgetId){
-  const b = state.budgets.find(x=>x.id===budgetId);
+  const b = LG().budgets.find(x=>x.id===budgetId);
   if(!b) return;
   const info = catInfo('expense', b.category);
   const html = `
@@ -4095,16 +4350,16 @@ function openEditBudgetSheet(budgetId){
       const limit = parseFloat(wrap.querySelector('#bLimit').value || '0');
       if(!limit || limit<=0){ wrap.querySelector('#bErr').textContent = 'Enter a limit greater than 0.'; return; }
       b.limit = limit;
-      saveState(); render(); closeSheet(wrap);
+      saveLedger(); render(); closeSheet(wrap);
     };
     wrap.querySelector('#bDelete').onclick = ()=>{
-      const idx = state.budgets.findIndex(x=>x.id===budgetId);
-      const removed = idx >= 0 ? state.budgets[idx] : null;
-      state.budgets = state.budgets.filter(x=>x.id!==budgetId);
-      saveState(); render(); closeSheet(wrap);
+      const idx = LG().budgets.findIndex(x=>x.id===budgetId);
+      const removed = idx >= 0 ? LG().budgets[idx] : null;
+      LG().budgets = LG().budgets.filter(x=>x.id!==budgetId);
+      saveLedger(); render(); closeSheet(wrap);
       if(removed) showUndoToast('Budget deleted', ()=>{
-        state.budgets.splice(Math.min(idx, state.budgets.length), 0, removed);
-        saveState(); render();
+        LG().budgets.splice(Math.min(idx, LG().budgets.length), 0, removed);
+        saveLedger(); render();
       });
     };
   });
@@ -4359,7 +4614,7 @@ function openSettingsSheet(){
       <div class="menu-row" id="menuRecurring">
         <div class="menu-icon ic-recurring">${icn('refresh-double', 26)}</div>
         <div class="menu-label">Recurring</div>
-        ${(state.recurring || []).length ? `<div class="menu-value">${(state.recurring || []).length}</div>` : ''}
+        ${(LG().recurring || []).length ? `<div class="menu-value">${(LG().recurring || []).length}</div>` : ''}
         <div class="menu-chevron">›</div>
       </div>
       <div class="menu-row" id="menuBackup">
@@ -4452,13 +4707,13 @@ function recapMonthForFilter(){
 function openMonthRecapSheet(y0, m0){
   let y = y0, m = m0;
   const now = new Date(), curY = now.getFullYear(), curM = now.getMonth() + 1;
-  const canPrev = ()=>{ const e = earliestMonth(state.transactions); return !!e && (y > e.y || (y === e.y && m > e.m)); };
+  const canPrev = ()=>{ const e = earliestMonth(LG().transactions); return !!e && (y > e.y || (y === e.y && m > e.m)); };
   const canNext = ()=> y < curY || (y === curY && m < curM);
   const pct = (part, whole)=> whole > 0 ? Math.round(part / whole * 100) : 0;
   const shortDate = (iso)=> parseISODate(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
   function bodyHtml(){
-    const r = monthRecap(state.transactions, state.budgets, y, m);
+    const r = monthRecap(LG().transactions, LG().budgets, y, m);
     if(!r.hasData) return `<div class="empty-state">No entries in ${esc(monthLabel(y, m))}.</div>`;
     const ch = r.compare.change;
     let cmpLine = '';
@@ -4476,8 +4731,9 @@ function openMonthRecapSheet(y0, m0){
     <div class="recap-grid">
       <div class="recap-stat"><span>Daily average</span><b>${fmt(r.dailyAvg)}</b></div>
       <div class="recap-stat"><span>Income</span><b>${fmt(r.income)}</b></div>
-      <div class="recap-stat"><span>${esc(state.settings.person1)}</span><b>${fmt(r.byPerson.p1)}</b><small>${pct(r.byPerson.p1, r.total)}% of spending</small></div>
-      <div class="recap-stat"><span>${esc(state.settings.person2)}</span><b>${fmt(r.byPerson.p2)}</b><small>${pct(r.byPerson.p2, r.total)}% of spending</small></div>
+      ${ui.scope === 'personal' ? `<div class="recap-stat"><span>Entries</span><b>${r.entries}</b></div>
+      <div class="recap-stat"><span>Left over</span><b>${fmt(r.income - r.total)}</b></div>` : `<div class="recap-stat"><span>${esc(state.settings.person1)}</span><b>${fmt(r.byPerson.p1)}</b><small>${pct(r.byPerson.p1, r.total)}% of spending</small></div>
+      <div class="recap-stat"><span>${esc(state.settings.person2)}</span><b>${fmt(r.byPerson.p2)}</b><small>${pct(r.byPerson.p2, r.total)}% of spending</small></div>`}
     </div>`;
     if(r.biggest){
       const bi = catInfo('expense', r.biggest.category);
@@ -4536,7 +4792,7 @@ function openMonthRecapSheet(y0, m0){
 
 // ---------- RECURRING ENTRIES ----------
 function openDueConfirm(id){
-  const r = (state.recurring || []).find(x=>x.id === id);
+  const r = (LG().recurring || []).find(x=>x.id === id);
   if(!r) return;
   openAddTxSheet({
     recurringId: r.id, txType: r.type, person: r.person, accountId: r.accountId || null,
@@ -4545,15 +4801,15 @@ function openDueConfirm(id){
 }
 
 function skipDue(id){
-  const r = (state.recurring || []).find(x=>x.id === id);
+  const r = (LG().recurring || []).find(x=>x.id === id);
   if(!r) return;
   const before = r.nextDue;
   r.nextDue = nextOccurrence(r, r.nextDue);
-  saveState(); render();
+  saveLedger(); render();
   const label = r.note || catInfo(r.type, r.category).label;
   showUndoToast('Skipped ' + label, ()=>{
-    const again = (state.recurring || []).find(x=>x.id === id);
-    if(again){ again.nextDue = before; saveState(); render(); }
+    const again = (LG().recurring || []).find(x=>x.id === id);
+    if(again){ again.nextDue = before; saveLedger(); render(); }
   });
 }
 
@@ -4569,7 +4825,7 @@ const F_BOX = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" strok
 
 function openRecurringSheet(){
   const today = todayISO();
-  const sorted = [...(state.recurring || [])].sort((a, b)=> a.nextDue < b.nextDue ? -1 : a.nextDue > b.nextDue ? 1 : 0);
+  const sorted = [...(LG().recurring || [])].sort((a, b)=> a.nextDue < b.nextDue ? -1 : a.nextDue > b.nextDue ? 1 : 0);
   const rowHtml = (r)=>{
     const info = catInfo(r.type, r.category);
     return `<div class="row-wrap" data-rec="${r.id}"><div class="tx-row">
@@ -4590,7 +4846,7 @@ function openRecurringSheet(){
     wireSheetBack(wrap, ()=>openSettingsSheet());
     wrap.querySelectorAll('[data-rec]').forEach(row=>{
       row.onclick = ()=>{
-        const item = state.recurring.find(x=>x.id === row.getAttribute('data-rec'));
+        const item = LG().recurring.find(x=>x.id === row.getAttribute('data-rec'));
         if(item){ closeSheet(wrap); openRecurringFormSheet(item, null, ()=>openRecurringSheet()); }
       };
     });
@@ -4633,12 +4889,12 @@ function openRepeatPickerSheet(cur, onPick){
 function openRecurringFormSheet(existing, seed, backFn){
   const base = existing || seed || {};
   const hasBase = !!(existing || seed);
-  const validAcc = (id)=> !!(id && state.accounts.find(a=>a.id === id));
+  const validAcc = (id)=> !!(id && LG().accounts.find(a=>a.id === id));
   let type = base.type || 'expense';
-  let category = base.category || mostUsedCategory(state.transactions, type, allCats(type)) || allCats(type)[0].id;
+  let category = base.category || mostUsedCategory(LG().transactions, type, allCats(type)) || allCats(type)[0].id;
   let person = base.person || getDefaultPerson();
-  let accountId = validAcc(base.accountId) ? base.accountId : (state.accounts.length ? state.accounts[0].id : null);
-  let skipAccount = hasBase ? !validAcc(base.accountId) : (type === 'expense' ? true : state.accounts.length === 0);
+  let accountId = validAcc(base.accountId) ? base.accountId : (LG().accounts.length ? LG().accounts[0].id : null);
+  let skipAccount = hasBase ? !validAcc(base.accountId) : (type === 'expense' ? true : LG().accounts.length === 0);
   let repeat = base.repeat || 'monthly';
   let day = Number(base.day) || (base.nextDue ? Number(String(base.nextDue).slice(8, 10)) : new Date().getDate());
   let every = Number(base.every) || 7;
@@ -4654,8 +4910,8 @@ function openRecurringFormSheet(existing, seed, backFn){
   const sizeClass = (shown)=> shown.length > 12 ? ' sm' : shown.length > 9 ? ' md' : '';
 
   function bodyHtml(){
-    const cats = categoriesByUsage(state.transactions, type, allCats(type));
-    const acc = state.accounts.find(a=>a.id === accountId);
+    const cats = categoriesByUsage(LG().transactions, type, allCats(type));
+    const acc = LG().accounts.find(a=>a.id === accountId);
     const accLabel = (skipAccount || !acc) ? 'Account' : acc.name;
     const shown = formatDigits(digits, CURRENCY_LOCALE);
     return `
@@ -4672,19 +4928,19 @@ function openRecurringFormSheet(existing, seed, backFn){
         <div class="add-caption">${existing ? 'Editing recurring entry' : 'New recurring entry'}</div>
         <div class="amount-line${sizeClass(shown)}" id="amtLine"><span class="cur">${esc(state.settings.currency)}</span><span class="val num ${digits ? '' : 'zero'}" id="amtVal">${shown}</span><span class="caret"></span></div>
       </div>
-      <div class="add-group" role="group" aria-label="What for">
-        <div class="add-glabel">${type === 'expense' ? 'What for' : 'What from'}</div>
+      <div class="add-group" role="group" aria-label="Category">
+        <div class="add-glabel">${type === 'expense' ? 'Category' : 'Category'}</div>
       <div class="add-tiles" id="recCatGrid">
         ${cats.map(c=>`<button type="button" class="cat-chip ${c.id === category ? 'active' : ''}" data-cat="${esc(c.id)}"><span class="sq">${catIconHtml(c, 19)}</span><span class="lb">${esc(c.label)}</span></button>`).join('')}
       </div>
       <div class="add-place">${F_PIN}<input type="text" id="recNote" autocomplete="off" enterkeyhint="done" placeholder="${type === 'expense' ? 'Name or place (optional)' : 'From (optional)'}" value="${esc(noteVal)}"></div>
       <div class="add-sugs" id="noteSuggest" style="display:none;"></div>
       </div>
-      <div class="add-group" role="group" aria-label="Who, account, repeat">
-        <div class="add-glabel">${state.accounts.length ? 'Who, account, repeat' : 'Who and repeat'}</div>
+      <div class="add-group" role="group" aria-label="Details">
+        <div class="add-glabel">${LG().accounts.length ? 'Details' : 'Details'}</div>
       <div class="add-chips wrap">
         <button type="button" class="achip" id="recPersonChip"><span class="dot ${person}">${esc(personInitial(person))}</span><span id="recPersonText">${esc(person === 'p1' ? state.settings.person1 : state.settings.person2)}</span></button>
-        ${state.accounts.length ? `<button type="button" class="achip ${skipAccount ? 'muted' : ''}" id="recAccChip">${F_CARD}<span id="recAccText">${esc(accLabel)}</span></button>` : ''}
+        ${LG().accounts.length ? `<button type="button" class="achip ${skipAccount ? 'muted' : ''}" id="recAccChip">${F_CARD}<span id="recAccText">${esc(accLabel)}</span></button>` : ''}
         <button type="button" class="achip" id="repeatChip">${F_REPEAT}<span id="repeatChipText">${esc(repeatChipText(repeat, day, every))}</span></button>
         <label class="achip" id="dueChip">${F_CAL}<span id="dueChipText">Next · ${esc(shortDateLabel(dueVal))}</span><input type="date" id="recDue" value="${esc(dueVal)}"></label>
       </div>
@@ -4723,7 +4979,7 @@ function openRecurringFormSheet(existing, seed, backFn){
 
     function showSuggestions(){
       if(sugsHidden || (existing && !noteFocused)){ sugBox.style.display = 'none'; return; }
-      const list = noteSuggestions(state.transactions, type, noteInput.value, allCats(type).map(c=>c.id), 5);
+      const list = noteSuggestions(LG().transactions, type, noteInput.value, allCats(type).map(c=>c.id), 5);
       if(!list.length){ sugBox.style.display = 'none'; return; }
       sugBox.innerHTML = list.map((s, i)=>`<button type="button" class="sug" data-sug="${i}">${esc(s.note)}<small>${esc(fmt(s.amount))}</small></button>`).join('');
       sugBox.style.display = '';
@@ -4752,8 +5008,8 @@ function openRecurringFormSheet(existing, seed, backFn){
         if(next === type) return;
         noteVal = noteInput.value; dueVal = wrap.querySelector('#recDue').value || dueVal;
         type = next;
-        category = mostUsedCategory(state.transactions, type, allCats(type)) || allCats(type)[0].id;
-        skipAccount = type === 'expense' ? true : state.accounts.length === 0;
+        category = mostUsedCategory(LG().transactions, type, allCats(type)) || allCats(type)[0].id;
+        skipAccount = type === 'expense' ? true : LG().accounts.length === 0;
         sugsHidden = false;
         wrap.querySelector('#recBody').innerHTML = bodyHtml();
         bind(wrap);
@@ -4775,7 +5031,7 @@ function openRecurringFormSheet(existing, seed, backFn){
     if(accChip){
       accChip.onclick = ()=> openAccountPickerSheet(accountId, skipAccount, type, (id)=>{
         if(id === '__none__'){ skipAccount = true; } else { skipAccount = false; accountId = id; }
-        const acc = state.accounts.find(a=>a.id === accountId);
+        const acc = LG().accounts.find(a=>a.id === accountId);
         wrap.querySelector('#recAccText').textContent = (skipAccount || !acc) ? 'Account' : acc.name;
         accChip.classList.toggle('muted', skipAccount);
       });
@@ -4800,28 +5056,28 @@ function openRecurringFormSheet(existing, seed, backFn){
       const due = dueInput.value || dueVal;
       if(!due || !/^\d{4}-\d{2}-\d{2}$/.test(due)) return err('Select the next due date.');
       let acc = null;
-      if(!skipAccount && state.accounts.length){
-        acc = state.accounts.find(a=>a.id === accountId);
+      if(!skipAccount && LG().accounts.length){
+        acc = LG().accounts.find(a=>a.id === accountId);
         if(!acc) return err('Select an account.');
       }
       const item = { type, amount, category, person, accountId: acc ? acc.id : null, note: noteInput.value.trim(), repeat, day: (day >= 1 && day <= 31) ? day : 1, every: (every >= 1) ? every : 1, nextDue: due };
       if(existing){ Object.assign(existing, item); }
-      else { state.recurring = state.recurring || []; state.recurring.push(Object.assign({ id: uid(), createdAt: Date.now() }, item)); }
-      saveState(); render(); closeSheet(wrap);
+      else { LG().recurring = LG().recurring || []; LG().recurring.push(Object.assign({ id: uid(), createdAt: Date.now() }, item)); }
+      saveLedger(); render(); closeSheet(wrap);
       if(backFn) backFn();
     };
 
     const delBtn = wrap.querySelector('#recDelete');
     if(delBtn){
       delBtn.onclick = ()=>{
-        const idx = state.recurring.findIndex(x=>x.id === existing.id);
-        const removed = state.recurring[idx];
-        state.recurring = state.recurring.filter(x=>x.id !== existing.id);
-        saveState(); render(); closeSheet(wrap);
+        const idx = LG().recurring.findIndex(x=>x.id === existing.id);
+        const removed = LG().recurring[idx];
+        LG().recurring = LG().recurring.filter(x=>x.id !== existing.id);
+        saveLedger(); render(); closeSheet(wrap);
         if(backFn) backFn();
         showUndoToast('Recurring entry deleted', ()=>{
-          state.recurring.splice(Math.min(idx, state.recurring.length), 0, removed);
-          saveState(); render();
+          LG().recurring.splice(Math.min(idx, LG().recurring.length), 0, removed);
+          saveLedger(); render();
         });
       };
     }
@@ -5076,8 +5332,11 @@ if(!FIREBASE_CONFIGURED){
   db.enablePersistence({ synchronizeTabs: true }).catch((e)=> console.warn('Offline persistence unavailable:', e.code));
   firebase.auth().onAuthStateChanged((user)=>{
     if(user){
+      puid = user.uid;
       afterLogin();
+      startPersonalSync();
     } else {
+      stopPersonalSync();
       if(unsubscribeSnapshot){ unsubscribeSnapshot(); unsubscribeSnapshot = null; }
       hasSyncedOnce = false; lastSyncedState = null; clearTimeout(loadSlowTimer);
       updateSyncPill();
