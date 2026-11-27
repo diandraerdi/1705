@@ -1093,6 +1093,9 @@
   select.imp-sel{ background:transparent; border:1.3px solid var(--line); border-radius:12px; padding:8px 10px; color:var(--label); font:inherit; font-size:14.5px; max-width:46%; min-height:40px; }
   .imp-scroll{ max-height:42vh; overflow-y:auto; margin:0 -4px; padding:0 4px; }
   .imp-actions{ padding-top:12px; }
+  /* v37: long page titles ("Personal activity") stay on one line */
+  .history-title{ white-space:nowrap; font-size:clamp(24px, 8.6vw, 34px); max-width:calc(100% - 128px); overflow:hidden; text-overflow:ellipsis; }
+  input.imp-bal{ background:none; border:1.3px solid var(--line); border-radius:12px; padding:0 12px; height:42px; width:46%; min-width:0; font-size:15px; font-weight:500; letter-spacing:0; color:var(--label); text-align:right; }
 </style>
 </head>
 <body>
@@ -1902,20 +1905,24 @@ function buildWalletPlan(text){
   let dupes = 0;
   const fresh = rows.filter(o=>{ o.key = keyOf(o); if(have.has(o.key)){ dupes++; return false; } return true; });
   const freshT = transfers.filter(t=>{ t.key = keyOfT(t); if(have.has(t.key)){ dupes++; return false; } return true; });
+  const net = {};
+  fresh.forEach(o=>{ net[o.account] = (net[o.account] || 0) + (o.type === 'income' ? o.amount : -o.amount); });
+  freshT.forEach(t=>{ net[t.from] = (net[t.from] || 0) - t.amount; net[t.to] = (net[t.to] || 0) + t.amount; });
   const accNames = []; fresh.concat(freshT.map(t=>({ account: t.from })), freshT.map(t=>({ account: t.to }))).forEach(o=>{ if(o.account && accNames.indexOf(o.account) < 0) accNames.push(o.account); });
   const groups = {};
   fresh.forEach(o=>{ const k = o.type + '|' + o.wcat; if(!groups[k]) groups[k] = { type: o.type, wcat: o.wcat, count: 0, target: walletDefaultTarget(o.type, o.wcat) }; groups[k].count++; });
   const gl = Object.keys(groups).map(k=>groups[k]).sort((a, b)=> a.type === b.type ? b.count - a.count : (a.type === 'expense' ? -1 : 1));
-  return { rows: fresh, transfers: freshT, rounded, unpaired, dupes, accNames, groups: gl, total: fresh.length + freshT.length };
+  return { rows: fresh, transfers: freshT, net, balances: {}, rounded, unpaired, dupes, accNames, groups: gl, total: fresh.length + freshT.length };
 }
 function runWalletImport(plan){
   const batch = 'imp' + uid();
-  const createdAcc = [];
+  const createdAcc = [], prevBal = {};
   const accId = {};
   plan.accNames.forEach(n=>{
     let a = pstate.accounts.find(x=>String(x.name).toLowerCase() === n.toLowerCase());
     if(!a){ a = { id: uid(), name: n, type: 'Regular Savings', balance: 0 }; pstate.accounts.push(a); createdAcc.push(a.id); }
     accId[n] = a.id;
+    if(createdAcc.indexOf(a.id) < 0) prevBal[a.id] = a.balance;
   });
   const person = getDefaultPerson();
   const target = {}; plan.groups.forEach(g=>{ target[g.type + '|' + g.wcat] = g.target; });
@@ -1928,13 +1935,14 @@ function runWalletImport(plan){
     const t = { id: uid(), type: 'transfer', amount: o.amount, category: 'transfer', person, accountId: accId[o.from], toAccountId: accId[o.to], note: '', date: o.date, createdAt: o.ts, importKey: o.key, importBatch: batch };
     pstate.transactions.push(t); applyTxEffects(t, 1, pstate); made.push(t);
   });
+  plan.accNames.forEach(n=>{ const v = plan.balances[n]; if(v !== undefined && v !== null){ const a = pstate.accounts.find(x=>x.id === accId[n]); if(a) a.balance = v; } });
   saveLedger('personal');
   setScope('personal'); render();
   showUndoToast('Imported ' + made.length + ' entries', ()=>{
-    made.forEach(t=>{ const cur = pstate.transactions.find(x=>x.id === t.id); if(cur){ applyTxEffects(cur, -1, pstate); } });
     const ids = new Set(made.map(t=>t.id));
     pstate.transactions = pstate.transactions.filter(x=>!ids.has(x.id));
     pstate.accounts = pstate.accounts.filter(a=>createdAcc.indexOf(a.id) < 0);
+    pstate.accounts.forEach(a=>{ if(prevBal[a.id] !== undefined) a.balance = prevBal[a.id]; });
     saveLedger('personal'); render();
   });
   return made.length;
@@ -1997,11 +2005,12 @@ function openWalletPreviewSheet(plan){
     ${plan.rounded ? `<div class="add-hint">${plan.rounded} amounts with cents are rounded to whole rupiah.</div>` : ''}
     ${plan.unpaired ? `<div class="add-hint">${plan.unpaired} one-sided transfer rows will be left out.</div>` : ''}
     <div class="add-glabel-plain">Accounts</div>
-    <div class="imp-acc">${plan.accNames.map(n=>`${esc(n)}${newAcc.indexOf(n) >= 0 ? ' (new)' : ''}`).join(', ') || 'None'}</div>
-    <div class="add-hint">Balances are not changed to match your bank. After importing, open an account to set its real balance.</div>
+    ${plan.accNames.map((n, i)=>`<div class="imp-row"><div class="imp-l"><span>${esc(n)}${newAcc.indexOf(n) >= 0 ? ' (new)' : ''}</span><span class="n">These entries add up to ${fmt(plan.net[n] || 0)}</span></div><input class="imp-bal" inputmode="numeric" data-an="${i}" placeholder="Balance today" aria-label="Balance today for ${esc(n)}"></div>`).join('')}
+    <div class="add-hint">The Wallet export has no starting balances, so type each account's real balance today. Leave it empty to use the sum of these entries.</div>
     <div class="imp-scroll">${sec('expense', 'Expense categories')}${sec('income', 'Income categories')}</div>
     <div class="imp-actions"><button class="btn-primary" id="impGo"${plan.total ? '' : ' disabled'}>Import ${plan.total} entries</button>
     <button class="btn-secondary" id="impCancel">Cancel</button></div>`, (w)=>{
+    w.querySelectorAll('.imp-bal').forEach(inp=>{ inp.oninput = ()=>{ const raw = inp.value.replace(/[^0-9-]/g, ''); const neg = raw.indexOf('-') === 0; const digits = raw.replace(/-/g, ''); const nme = plan.accNames[Number(inp.getAttribute('data-an'))]; if(digits === ''){ delete plan.balances[nme]; inp.value = neg ? '-' : ''; return; } const v = (neg ? -1 : 1) * Number(digits); plan.balances[nme] = v; inp.value = (neg ? '-' : '') + String(digits).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }; });
     w.querySelectorAll('.imp-sel').forEach(s=>{ s.onchange = ()=>{ plan.groups[Number(s.getAttribute('data-gi'))].target = s.value; }; });
     w.querySelector('#impCancel').onclick = ()=> closeSheet(w);
     w.querySelector('#impGo').onclick = ()=>{ closeSheet(w); runWalletImport(plan); };
@@ -2041,7 +2050,7 @@ function restorePersonalBackup(){
 // ===== WALLET IMPORT END =====
 
 // ===== BACKUP CORE START =====
-const APP_VERSION = '37';
+const APP_VERSION = '38';
 const BACKUP_APP_ID = '1705-finance';
 const LAST_BACKUP_KEY = 'last-backup-at';
 const BACKUP_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
