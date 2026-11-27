@@ -784,6 +784,46 @@
   .switch .knob{ position:absolute; top:2px; left:2px; width:24px; height:24px; border-radius:50%; background:#fff; transition: left 0.18s ease; }
   .switch.on{ background: var(--green); }
   .switch.on .knob{ left:20px; }
+
+/* ---------------- classic: styles for v35-v38 features ---------------- */
+.ic{ display:inline-flex; width:18px; height:18px; flex-shrink:0; vertical-align:-3px; }
+.ic svg{ width:100%; height:100%; }
+.menu-icon .ic{ width:16px; height:16px; }
+.add-head .segmented{ width:auto; gap:4px; }
+.add-head .segmented button{ padding:0 14px; font-size:13px; flex:0 0 auto; }
+.add-head-spacer{ width:36px; flex:0 0 36px; }
+.add-group{ margin-top:6px; }
+.add-glabel{ font-size:10.5px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:var(--label-secondary); margin:8px 2px 0; }
+.add-group.is-hidden{ display:none; }
+.add-group .add-chips{ flex-wrap:nowrap; overflow-x:auto; overflow-y:hidden; scrollbar-width:none; }
+.add-group .add-chips::-webkit-scrollbar{ display:none; }
+.add-group .add-chips .achip{ flex:0 0 auto; }
+.tx-amt.transfer{ color:var(--label); opacity:.8; }
+.add-pick{ display:flex; align-items:center; gap:10px; width:100%; height:46px; margin-top:8px; padding:0 14px; background:var(--bg-elevated-2); border:none; border-radius:14px; color:var(--label); font-family:inherit; text-align:left; cursor:pointer; }
+.add-pick:first-of-type{ margin-top:6px; }
+.add-pick .pk-l{ font-size:11px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--label-secondary); width:42px; flex-shrink:0; }
+.add-pick .pk-v{ flex:1; font-size:15px; font-weight:600; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.add-pick .pk-s{ font-size:12px; color:var(--label-secondary); font-variant-numeric:tabular-nums; flex-shrink:0; }
+.add-hint{ font-size:13px; color:var(--label-secondary); padding:6px 2px 2px; }
+.sheet-add:not(:has(#recSave)) #personChip #personChipText{ display:none; }
+.sheet-add:not(:has(#recSave)) #personChip{ padding-right:7px; }
+.scope-note{ display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 14px; margin-bottom:12px; background:var(--orange-tint); border-radius:14px; }
+.scope-note .sn-t b{ display:block; font-size:14px; font-weight:600; }
+.scope-note .sn-t span{ display:block; font-size:12px; margin-top:2px; color:var(--label-secondary); }
+.scope-link{ display:inline-flex; align-items:center; gap:2px; white-space:nowrap; flex:0 0 auto; font-size:13px; font-weight:600; background:none; border:none; color:var(--accent-text); font-family:inherit; cursor:pointer; padding:6px 0 6px 6px; }
+.rule-box{ background:var(--bg-elevated-2); border-radius:12px; padding:12px 14px; margin:0 0 14px; font:500 12px/1.5 ui-monospace, Menlo, Consolas, monospace; color:var(--label); white-space:pre-wrap; word-break:break-word; user-select:all; }
+.add-glabel-plain{ font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--label-secondary); margin:14px 0 4px; }
+.imp-sum{ font-size:14px; line-height:1.45; margin:0 0 8px; }
+.imp-acc{ font-size:14px; margin:0 0 6px; }
+.imp-row{ display:flex; align-items:center; justify-content:space-between; gap:10px; padding:7px 0; border-bottom:1px solid var(--separator); }
+.imp-l{ display:flex; flex-direction:column; min-width:0; font-size:14px; }
+.imp-l .n{ font-size:12px; color:var(--label-secondary); }
+select.imp-sel{ background:var(--bg-elevated-2); border:none; border-radius:10px; padding:8px 10px; color:var(--label); font:inherit; font-size:13.5px; max-width:46%; min-height:40px; }
+.imp-scroll{ max-height:42vh; overflow-y:auto; margin:0 -4px; padding:0 4px; }
+.imp-actions{ padding-top:12px; }
+input.imp-bal{ background:var(--bg-elevated-2); border:none; border-radius:10px; padding:0 12px; height:42px; width:46%; min-width:0; font-size:14px; font-weight:600; color:var(--label); text-align:right; }
+/* shorter phones: the small group labels make way, so the keypad and Save keep their room */
+@media (max-height: 790px){ .add-glabel{ display:none; } .add-group{ margin-top:0; } }
 </style>
 </head>
 <body>
@@ -864,6 +904,12 @@ const DEFAULT_EXPENSE_CATS = [
   {id:'education', label:'Education', icon:'📚'},
   {id:'kids', label:'Kids', icon:'🧸'},
   {id:'tofu', label:'Tofu', icon:'🐶'},
+  {id:'car', label:'Car', icon:'🚙'},
+  {id:'travel', label:'Travel', icon:'✈️'},
+  {id:'subscriptions', label:'Subscriptions', icon:'🔁'},
+  {id:'gifts', label:'Gifts', icon:'🎁'},
+  {id:'bank_fees', label:'Bank fees', icon:'🏦'},
+  {id:'cash_withdrawal', label:'Cash withdrawal', icon:'💵'},
   {id:'transfer', label:'Transfer', icon:'🔁'},
   {id:'other', label:'Other', icon:'📦'},
 ];
@@ -876,6 +922,10 @@ const DEFAULT_INCOME_CATS = [
   {id:'other_income', label:'Other', icon:'📦'},
 ];
 
+// ---------- ICONS (Iconoir, MIT licence): only the few the newer screens use ----------
+const ICONS = {"download": "<svg stroke-width=\"1.5\" viewBox=\"0 0 24 24\" fill=\"none\"><path d=\"M6 20L18 20\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M12 4V16M12 16L15.5 12.5M12 16L8.5 12.5\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>", "upload": "<svg stroke-width=\"1.5\" viewBox=\"0 0 24 24\" fill=\"none\"><path d=\"M6 20L18 20\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M12 16V4M12 4L15.5 7.5M12 4L8.5 7.5\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>", "user": "<svg stroke-width=\"1.5\" viewBox=\"0 0 24 24\" fill=\"none\"><path d=\"M5 20V19C5 15.134 8.13401 12 12 12V12C15.866 12 19 15.134 19 19V20\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M12 12C14.2091 12 16 10.2091 16 8C16 5.79086 14.2091 4 12 4C9.79086 4 8 5.79086 8 8C8 10.2091 9.79086 12 12 12Z\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>", "nav-arrow-right": "<svg stroke-width=\"1.5\" viewBox=\"0 0 24 24\" fill=\"none\"><path d=\"M9 6L15 12L9 18\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>", "refresh-double": "<svg stroke-width=\"1.5\" viewBox=\"0 0 24 24\" fill=\"none\"><path d=\"M21.1679 8C19.6247 4.46819 16.1006 2 11.9999 2C6.81459 2 2.55104 5.94668 2.04932 11\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M17 8H21.4C21.7314 8 22 7.73137 22 7.4V3\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M2.88146 16C4.42458 19.5318 7.94874 22 12.0494 22C17.2347 22 21.4983 18.0533 22 13\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M7.04932 16H2.64932C2.31795 16 2.04932 16.2686 2.04932 16.6V21\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>", "home-alt": "<svg viewBox=\"0 0 24 24\" stroke-width=\"1.5\" fill=\"none\"><path d=\"M10 18V15C10 13.8954 10.8954 13 12 13V13C13.1046 13 14 13.8954 14 15V18\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M2 8L11.7317 3.13416C11.9006 3.04971 12.0994 3.0497 12.2683 3.13416L22 8\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M20 11V19C20 20.1046 19.1046 21 18 21H6C4.89543 21 4 20.1046 4 19V11\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>", "data-transfer-both": "<svg stroke-width=\"1.5\" viewBox=\"0 0 24 24\" fill=\"none\"><path d=\"M17 20V4M17 4L20 7M17 4L14 7\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M7 4V20M7 20L10 17M7 20L4 17\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>"};
+function icn(name, size){ return '<span class="ic"' + (size ? ' style="width:' + size + 'px;height:' + size + 'px"' : '') + '>' + (ICONS[name] || '') + '</span>'; }
+function fmtN(n){ return Math.round(Number(n) || 0).toLocaleString(CURRENCY_LOCALE); }
 const firebaseConfig = {
   apiKey: "AIzaSyD1T7eUd0lrwQoTX7lK3PpSKw0-YgIAAgo",
   authDomain: "finance-60945.firebaseapp.com",
@@ -888,7 +938,7 @@ const FIREBASE_CONFIGURED = firebaseConfig.apiKey !== "PASTE_YOUR_API_KEY";
 let db = null;
 
 let state = defaultState();
-let ui = { tab: 'finance', showBalance: false, view: 'home', spendFilter: { range: 'this_month', customStart: null, customEnd: null, categories: [] }, historyFilter: { query: '', range: 'all', customStart: null, customEnd: null, person: null, type: null, categories: [] }, foodFilter: 'unused', expenseTab: 'summary', trendOffset: 0 };
+let ui = { scope: (function(){ try{ return localStorage.getItem('ui-scope') === 'personal' ? 'personal' : 'family'; }catch(e){ return 'family'; } })(), tab: 'finance', showBalance: false, view: 'home', spendFilter: { range: 'this_month', customStart: null, customEnd: null, categories: [] }, historyFilter: { query: '', range: 'all', customStart: null, customEnd: null, person: null, type: null, categories: [] }, foodFilter: 'unused', expenseTab: 'summary', trendOffset: 0 };
 
 function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
 
@@ -1295,8 +1345,417 @@ async function restoreFromBackup(data){
 
 // ===== SYNC CORE END =====
 
+// ===== PERSONAL LEDGER START =====
+// Your own accounts, entries, budgets and recurring items. They live apart from the family document,
+// in a document that only your own sign-in is meant to read (the rule is shown in the app if needed).
+const PF_COLLECTION = 'personal-finance';
+const PF_RULE = 'match /personal-finance/{userId} {\n  allow read, write: if request.auth != null && request.auth.uid == userId;\n}';
+let puid = null, pdocRef = null, punsub = null, pRetryTimer = null, pRestartAt = 0;
+let pReady = false, pSaving = false, pReq = false, pStatus = 'idle', pLast = null;   // pStatus: idle loading saving saved offline denied error
+let pstate = personalDefault();
+
+function personalDefault(){ const d = defaultState(); d.categories = { expense: [], income: [] }; d.foodItems = []; d.settings = {}; return d; }
+function pClean(s){ const c = Object.assign({}, s); c.categories = { expense: [], income: [] }; c.foodItems = []; delete c._rev; return c; }
+function LG(){ return ui.scope === 'personal' ? pstate : state; }
+function ledgerByName(n){ return n === 'personal' ? pstate : state; }
+
+function pCacheKey(){ return 'pf-cache-' + (puid || 'local'); }
+function savePersonalCache(){ try{ localStorage.setItem(pCacheKey(), JSON.stringify({ state: pstate, last: pLast })); }catch(e){} }
+function loadPersonalCache(){
+  try{
+    const raw = localStorage.getItem(pCacheKey()); if(!raw) return;
+    const c = JSON.parse(raw);
+    if(c && c.state){ pstate = pClean(Object.assign(personalDefault(), c.state)); pLast = c.last || null; }
+  }catch(e){}
+}
+
+function startPersonalSync(){
+  if(!FIREBASE_CONFIGURED || !db || !puid) return;
+  if(punsub){ try{ punsub(); }catch(e){} punsub = null; }
+  if(!pdocRef) loadPersonalCache();
+  pdocRef = db.collection(PF_COLLECTION).doc(puid);
+  pStatus = 'loading';
+  try{
+    punsub = pdocRef.onSnapshot(personalHandle, (err)=>{
+      pStatus = (err && err.code === 'permission-denied') ? 'denied' : 'error';
+      pReady = true;
+      if(ui.scope === 'personal') render();
+    });
+  }catch(e){ pStatus = 'error'; pReady = true; }
+}
+function stopPersonalSync(){
+  if(punsub){ try{ punsub(); }catch(e){} punsub = null; }
+  pdocRef = null; pReady = false; pStatus = 'idle'; pLast = null; pstate = personalDefault(); puid = null; ui.scope = 'family';
+}
+function personalRestart(force){
+  if(!puid || !db) return;
+  if(!force && Date.now() - pRestartAt < 10000) return;
+  pRestartAt = Date.now(); startPersonalSync();
+}
+
+function personalHandle(snap){
+  const raw = snap.exists ? snap.data() : {};
+  const rev = raw._rev || 0;
+  const wasBad = (pStatus === 'denied' || pStatus === 'error');
+  pReady = true;
+  if(pLast && raw._rev !== undefined && rev <= (pLast._rev || 0)){
+    if(pStatus === 'loading' || wasBad) pStatus = 'saved';
+    personalFlush();
+    if(wasBad && ui.scope === 'personal') render();
+    return;
+  }
+  const incoming = pClean(Object.assign(personalDefault(), raw));
+  const base = pLast ? pClean(pLast) : personalDefault();
+  const merged = sameContent(pstate, base) ? incoming : pClean(mergeStates(base, pstate, incoming));
+  pLast = Object.assign(cloneData(incoming), { _rev: rev });
+  const changed = !sameContent(merged, pstate);
+  pstate = merged;
+  if(pStatus !== 'saving') pStatus = 'saved';
+  savePersonalCache();
+  if(!sameContent(merged, incoming)) personalSave();
+  if(ui.scope === 'personal' && (changed || wasBad || document.getElementById('pNote'))) render();
+}
+
+function personalSave(){
+  savePersonalCache();
+  if(!pdocRef || !pReady || pStatus === 'denied') return;
+  pReq = true;
+  if(!pSaving) personalLoop();
+}
+function personalFlush(){
+  if(!pdocRef || !pReady || pStatus === 'denied' || pSaving) return;
+  const base = pLast ? pClean(pLast) : personalDefault();
+  if(!sameContent(pstate, base)) personalSave();
+}
+async function personalLoop(){
+  pSaving = true; pStatus = 'saving';
+  try{
+    while(pReq){
+      pReq = false;
+      const snapLocal = cloneData(pstate);
+      const base = pLast ? pClean(cloneData(pLast)) : personalDefault();
+      if(typeof navigator !== 'undefined' && navigator.onLine === false){ pStatus = 'offline'; break; }
+      let committed;
+      try{
+        committed = await db.runTransaction(async (tx)=>{
+          const s = await tx.get(pdocRef);
+          const serverRaw = s.exists ? s.data() : {};
+          const merged = pClean(mergeStates(base, snapLocal, Object.assign(personalDefault(), serverRaw)));
+          const payload = Object.assign(cloneData(merged), { _rev: (serverRaw._rev || 0) + 1 });
+          tx.set(pdocRef, payload);
+          return payload;
+        });
+      }catch(e){
+        pStatus = (e && e.code === 'permission-denied') ? 'denied' : 'error';
+        if(pStatus === 'error' && !pRetryTimer) pRetryTimer = setTimeout(()=>{ pRetryTimer = null; personalFlush(); }, 20000);
+        break;
+      }
+      pLast = cloneData(committed);
+      const rebased = pClean(mergeStates(pClean(snapLocal), pstate, pClean(committed)));
+      if(!sameContent(rebased, pstate)){ pstate = rebased; if(ui.scope === 'personal') render(); }
+      pStatus = 'saved';
+      savePersonalCache();
+    }
+  } finally {
+    pSaving = false;
+    if(pStatus === 'saving') pStatus = 'saved';
+    if(ui.scope === 'personal' && (pStatus === 'denied' || pStatus === 'error' || document.getElementById('pNote'))) render();
+  }
+}
+document.addEventListener('visibilitychange', ()=>{
+  if(document.visibilityState !== 'visible') return;
+  if(pStatus === 'denied' || pStatus === 'error') personalRestart(); else personalFlush();
+});
+window.addEventListener('online', ()=>{ personalFlush(); });
+
+// Saves whichever ledger(s) an edit touched. 'both' = family and personal.
+function saveLedger(which){
+  which = which || ui.scope;
+  if(which === 'family' || which === 'both') saveState();
+  if(which === 'personal' || which === 'both') personalSave();
+}
+function setScope(s){
+  s = (s === 'personal') ? 'personal' : 'family';
+  if(ui.scope === s) return;
+  ui.scope = s;
+  try{ localStorage.setItem('ui-scope', s); }catch(e){}
+  if(s === 'personal' && (pStatus === 'denied' || pStatus === 'error')) personalRestart();
+  render();
+}
+
+// An entry saved to "Both" is two records joined by linkId, one in each ledger.
+function twinOf(t){
+  if(!t || !t.linkId) return null;
+  const name = ui.scope === 'personal' ? 'family' : 'personal';
+  const L2 = ledgerByName(name);
+  const x = L2.transactions.find(y=>y.linkId === t.linkId && y.id !== t.id);
+  return x ? { tx: x, ledger: L2, name } : null;
+}
+function syncTwin(t){
+  const tw = twinOf(t);
+  if(!tw) return;
+  applyTxEffects(tw.tx, -1, tw.ledger);
+  ['type', 'amount', 'category', 'person', 'note', 'date'].forEach(k=>{ tw.tx[k] = t[k]; });
+  applyTxEffects(tw.tx, 1, tw.ledger);
+}
+function requestDelete(txId){
+  const t = LG().transactions.find(x=>x.id === txId);
+  if(!t) return;
+  if(!twinOf(t)){ deleteTransactionWithUndo(txId); return; }
+  const other = ui.scope === 'personal' ? 'Family' : 'Personal';
+  showSheet(`<div class="sheet-title">Delete this entry?</div>
+    <div class="add-hint" style="margin:-4px 0 14px">It is also counted in ${other}.</div>
+    <button class="btn-secondary" id="delOne">Only here</button>
+    <button class="btn-secondary" id="delBoth">Delete from both</button>
+    <button class="btn-secondary" id="delCancel">Cancel</button>`, (w)=>{
+    w.querySelector('#delOne').onclick = ()=>{ closeSheet(w); deleteTransactionWithUndo(txId, false); };
+    w.querySelector('#delBoth').onclick = ()=>{ closeSheet(w); deleteTransactionWithUndo(txId, true); };
+    w.querySelector('#delCancel').onclick = ()=>{ closeSheet(w); };
+  });
+}
+
+function personalNoticeHtml(){
+  if(ui.scope !== 'personal' || (pStatus !== 'denied' && pStatus !== 'error')) return '';
+  const denied = pStatus === 'denied';
+  return `<div class="scope-note" id="pNote"><div class="sn-t"><b>${denied ? 'Saved on this phone only' : 'Not backed up right now'}</b><span>${denied ? 'Online storage for your personal data is not set up yet.' : 'Could not reach online storage. Will retry.'}</span></div><button class="scope-link" id="pNoteBtn">${denied ? 'Set up' : 'Retry'}${icn('nav-arrow-right')}</button></div>`;
+}
+function openPersonalFixSheet(){
+  showSheet(`<div class="sheet-title">Back up personal data</div>
+    <div class="add-hint" style="margin:-4px 0 12px">Your personal entries are saved on this phone. To also keep them online, only visible to your own sign-in, add this to the Firestore rules in the Firebase console (inside the <b>documents</b> block), then press Publish.</div>
+    <pre class="rule-box" id="ruleBox">${esc(PF_RULE)}</pre>
+    <button class="btn-primary" id="ruleCopy">Copy rule</button>
+    <button class="btn-secondary" id="ruleRetry">I added it, try again</button>`, (w)=>{
+    w.querySelector('#ruleCopy').onclick = ()=>{
+      const b = w.querySelector('#ruleCopy');
+      const done = ()=>{ b.textContent = 'Copied'; };
+      try{ navigator.clipboard.writeText(PF_RULE).then(done, done); }catch(e){ done(); }
+    };
+    w.querySelector('#ruleRetry').onclick = ()=>{ closeSheet(w); personalRestart(true); };
+  });
+}
+// ===== PERSONAL LEDGER END =====
+
+// ===== WALLET IMPORT START =====
+// Brings an export from the old Wallet app into the personal ledger. Nothing is written until the
+// preview is approved; every imported entry carries an importKey so a second import skips duplicates.
+const WALLET_EXP = {
+  'Food & Drinks': 'dining', 'Groceries': 'groceries', 'Charges, Fees': 'bank_fees', 'Interests, dividends': 'bank_fees',
+  'Transportation': 'transport', 'Fuel': 'car', 'Vehicle': 'car', 'Vehicle insurance': 'car', 'Vehicle maintenance': 'car',
+  'Maintenance, repairs': 'car', 'Leasing': 'car', 'Child Support': 'kids', 'Kids': 'kids',
+  'Holiday, trips, hotels': 'travel', 'Books, audio, subscriptions': 'subscriptions', 'Software, apps, games': 'subscriptions',
+  'Laundry': 'bills', 'Phone, cell phone': 'bills', 'Internet': 'bills', 'Communication, PC': 'bills', 'Insurances': 'bills',
+  'Gifts, joy': 'gifts', 'Gifts': 'gifts', 'Charity, gifts': 'gifts', 'Clothes & shoes': 'shopping',
+  'Electronics, accessories': 'shopping', 'Stationery, tools': 'shopping', 'Drug-store, chemist': 'health',
+  'Wellness, beauty': 'health', 'Health care, doctor': 'health', 'Hobbies': 'entertainment',
+  'Life & Entertainment': 'entertainment', 'Education, development': 'education', 'Housing': 'housing',
+  'Cash': 'cash_withdrawal', 'Wage, invoices': 'other', 'Savings': 'other', 'Income': 'other'
+};
+const WALLET_INC = {
+  'Interests, dividends': 'investment', 'Wage, invoices': 'salary', 'Gifts': 'gift', 'Gifts, joy': 'gift',
+  'Income': 'other', 'Savings': 'other', 'Charges, Fees': 'refund', 'Food & Drinks': 'refund'
+};
+function walletDefaultTarget(type, wcat){
+  const list = allCats(type);
+  const want = (type === 'income' ? WALLET_INC : WALLET_EXP)[wcat] || (type === 'income' ? 'refund' : 'other');
+  if(list.some(c=>c.id === want)) return want;
+  return list.some(c=>c.id === 'other') ? 'other' : (list[0] ? list[0].id : 'other');
+}
+function parseDelimited(text, d){
+  const rows = []; let row = [], cur = '', q = false;
+  for(let i = 0; i < text.length; i++){
+    const c = text[i];
+    if(q){ if(c === '"'){ if(text[i + 1] === '"'){ cur += '"'; i++; } else q = false; } else cur += c; }
+    else if(c === '"') q = true;
+    else if(c === d){ row.push(cur); cur = ''; }
+    else if(c === '\n' || c === '\r'){ if(c === '\r' && text[i + 1] === '\n') i++; row.push(cur); cur = ''; if(row.length > 1 || row[0] !== '') rows.push(row); row = []; }
+    else cur += c;
+  }
+  if(cur !== '' || row.length){ row.push(cur); rows.push(row); }
+  return rows;
+}
+function buildWalletPlan(text){
+  text = String(text || '').replace(/^﻿/, '');
+  const first = text.split(/\r?\n/)[0] || '';
+  const d = first.indexOf(';') >= 0 ? ';' : ',';
+  const table = parseDelimited(text, d);
+  if(table.length < 2) return { error: 'The file is empty.' };
+  const head = table[0].map(h=>h.trim().toLowerCase());
+  const col = {}; ['account', 'category', 'amount', 'type', 'date', 'transfer', 'payee'].forEach(k=>{ col[k] = head.indexOf(k); });
+  if(col.account < 0 || col.amount < 0 || col.date < 0 || col.type < 0) return { error: 'This does not look like a Wallet export (needs account, amount, type and date columns).' };
+  const get = (r, k)=> col[k] >= 0 ? (r[col[k]] || '').trim() : '';
+  const rows = [], trans = []; let rounded = 0;
+  table.slice(1).forEach(r=>{
+    const amt = Number(get(r, 'amount'));
+    const date = get(r, 'date');
+    if(isFinite(amt) && amt !== Math.round(amt)) rounded++;
+    if(!isFinite(amt) || amt === 0 || !/^\d{4}-\d{2}-\d{2}/.test(date)) return;
+    const o = { account: get(r, 'account'), wcat: get(r, 'category'), signed: Math.round(amt), amount: Math.round(Math.abs(amt)), dt: date, date: date.slice(0, 10), payee: get(r, 'payee') };
+    o.ts = new Date(date.replace(' ', 'T')).getTime() || Date.now();
+    if(get(r, 'transfer') === 'true') trans.push(o);
+    else { o.type = amt < 0 ? 'expense' : 'income'; rows.push(o); }
+  });
+  // pair the two halves of every transfer: same moment, same amount, opposite sign, different accounts
+  const transfers = []; const used = new Set(); let unpaired = 0;
+  trans.forEach((o, i)=>{
+    if(used.has(i) || o.signed > 0) return;
+    const j = trans.findIndex((p, k)=> !used.has(k) && k !== i && p.signed > 0 && p.dt === o.dt && p.amount === o.amount && p.account !== o.account);
+    if(j < 0) return;
+    used.add(i); used.add(j);
+    transfers.push({ from: o.account, to: trans[j].account, amount: o.amount, dt: o.dt, date: o.date, ts: o.ts });
+  });
+  unpaired = trans.length - used.size;
+  const have = new Set(pstate.transactions.map(t=>t.importKey).filter(Boolean));
+  const keyOf = (o)=> 'w|' + o.dt + '|' + o.account + '|' + o.signed + '|' + (o.wcat || '');
+  const keyOfT = (t)=> 'wt|' + t.dt + '|' + t.from + '|' + t.to + '|' + t.amount;
+  let dupes = 0;
+  const fresh = rows.filter(o=>{ o.key = keyOf(o); if(have.has(o.key)){ dupes++; return false; } return true; });
+  const freshT = transfers.filter(t=>{ t.key = keyOfT(t); if(have.has(t.key)){ dupes++; return false; } return true; });
+  const net = {};
+  fresh.forEach(o=>{ net[o.account] = (net[o.account] || 0) + (o.type === 'income' ? o.amount : -o.amount); });
+  freshT.forEach(t=>{ net[t.from] = (net[t.from] || 0) - t.amount; net[t.to] = (net[t.to] || 0) + t.amount; });
+  const accNames = []; fresh.concat(freshT.map(t=>({ account: t.from })), freshT.map(t=>({ account: t.to }))).forEach(o=>{ if(o.account && accNames.indexOf(o.account) < 0) accNames.push(o.account); });
+  const groups = {};
+  fresh.forEach(o=>{ const k = o.type + '|' + o.wcat; if(!groups[k]) groups[k] = { type: o.type, wcat: o.wcat, count: 0, target: walletDefaultTarget(o.type, o.wcat) }; groups[k].count++; });
+  const gl = Object.keys(groups).map(k=>groups[k]).sort((a, b)=> a.type === b.type ? b.count - a.count : (a.type === 'expense' ? -1 : 1));
+  return { rows: fresh, transfers: freshT, net, balances: {}, rounded, unpaired, dupes, accNames, groups: gl, total: fresh.length + freshT.length };
+}
+function runWalletImport(plan){
+  const batch = 'imp' + uid();
+  const createdAcc = [], prevBal = {};
+  const accId = {};
+  plan.accNames.forEach(n=>{
+    let a = pstate.accounts.find(x=>String(x.name).toLowerCase() === n.toLowerCase());
+    if(!a){ a = { id: uid(), name: n, type: 'Regular Savings', balance: 0 }; pstate.accounts.push(a); createdAcc.push(a.id); }
+    accId[n] = a.id;
+    if(createdAcc.indexOf(a.id) < 0) prevBal[a.id] = a.balance;
+  });
+  const person = getDefaultPerson();
+  const target = {}; plan.groups.forEach(g=>{ target[g.type + '|' + g.wcat] = g.target; });
+  const made = [];
+  plan.rows.forEach(o=>{
+    const t = { id: uid(), type: o.type, amount: o.amount, category: target[o.type + '|' + o.wcat], person, accountId: accId[o.account] || null, note: o.payee || '', date: o.date, createdAt: o.ts, importKey: o.key, importBatch: batch };
+    pstate.transactions.push(t); applyTxEffects(t, 1, pstate); made.push(t);
+  });
+  plan.transfers.forEach(o=>{
+    const t = { id: uid(), type: 'transfer', amount: o.amount, category: 'transfer', person, accountId: accId[o.from], toAccountId: accId[o.to], note: '', date: o.date, createdAt: o.ts, importKey: o.key, importBatch: batch };
+    pstate.transactions.push(t); applyTxEffects(t, 1, pstate); made.push(t);
+  });
+  plan.accNames.forEach(n=>{ const v = plan.balances[n]; if(v !== undefined && v !== null){ const a = pstate.accounts.find(x=>x.id === accId[n]); if(a) a.balance = v; } });
+  saveLedger('personal');
+  setScope('personal'); render();
+  showUndoToast('Imported ' + made.length + ' entries', ()=>{
+    const ids = new Set(made.map(t=>t.id));
+    pstate.transactions = pstate.transactions.filter(x=>!ids.has(x.id));
+    pstate.accounts = pstate.accounts.filter(a=>createdAcc.indexOf(a.id) < 0);
+    pstate.accounts.forEach(a=>{ if(prevBal[a.id] !== undefined) a.balance = prevBal[a.id]; });
+    saveLedger('personal'); render();
+  });
+  return made.length;
+}
+function pickTextFile(accept, onText){
+  const inp = document.createElement('input');
+  inp.type = 'file'; inp.accept = accept; inp.style.display = 'none';
+  inp.onchange = ()=>{
+    const f = inp.files && inp.files[0]; inp.remove();
+    if(!f) return;
+    const rd = new FileReader();
+    rd.onload = ()=> onText(String(rd.result || ''), f.name);
+    rd.onerror = ()=> onText(null, f.name);
+    rd.readAsText(f);
+  };
+  document.body.appendChild(inp); inp.click();
+}
+function openPersonalDataSheet(){
+  const n = pstate.transactions.length, a = pstate.accounts.length;
+  showSheet(`<div class="sheet-title">Personal data</div>
+    <div class="add-hint" style="margin:-4px 0 12px">${n} entries and ${a} accounts in your personal ledger. Only you can see them.</div>
+    <div class="menu-group">
+      <div class="menu-row" id="pdImport"><div class="menu-icon ic-backup">${icn('upload', 26)}</div><div class="menu-label">Import from Wallet (CSV)</div><div class="menu-chevron">›</div></div>
+      <div class="menu-row" id="pdExport"><div class="menu-icon ic-backup">${icn('download', 26)}</div><div class="menu-label">Back up personal data</div><div class="menu-chevron">›</div></div>
+      <div class="menu-row" id="pdRestore"><div class="menu-icon ic-backup">${icn('refresh-double', 26)}</div><div class="menu-label">Restore personal backup</div><div class="menu-chevron">›</div></div>
+    </div>`, (w)=>{
+    w.querySelector('#pdImport').onclick = ()=>{ closeSheet(w); openWalletImportSheet(); };
+    w.querySelector('#pdExport').onclick = ()=>{ closeSheet(w); exportPersonalBackup(); };
+    w.querySelector('#pdRestore').onclick = ()=>{ closeSheet(w); restorePersonalBackup(); };
+  });
+}
+function openWalletImportSheet(){
+  showSheet(`<div class="sheet-title">Import from Wallet</div>
+    <div class="add-hint" style="margin:-4px 0 14px">Choose the CSV you exported from Wallet. You will see a preview first, and nothing is added until you confirm. It goes into Personal only.</div>
+    <button class="btn-primary" id="impPick">Choose CSV file</button>
+    <div class="field-error" id="impErr" style="min-height:20px"></div>`, (w)=>{
+    w.querySelector('#impPick').onclick = ()=>{
+      pickTextFile('.csv,text/csv,text/plain,application/vnd.ms-excel,*/*', (text)=>{
+        if(text === null){ w.querySelector('#impErr').textContent = 'Could not read that file.'; return; }
+        const plan = buildWalletPlan(text);
+        if(plan.error){ w.querySelector('#impErr').textContent = plan.error; return; }
+        closeSheet(w); openWalletPreviewSheet(plan);
+      });
+    };
+  });
+}
+function openWalletPreviewSheet(plan){
+  const opt = (type, sel)=> allCats(type).map(c=>`<option value="${esc(c.id)}"${c.id === sel ? ' selected' : ''}>${esc(c.label)}</option>`).join('');
+  const sec = (type, title)=>{
+    const g = plan.groups.map((x, i)=>({ x, i })).filter(o=>o.x.type === type);
+    if(!g.length) return '';
+    return `<div class="add-glabel-plain">${title}</div>` + g.map(o=>`<div class="imp-row"><div class="imp-l"><span>${esc(o.x.wcat || '(none)')}</span><span class="n">${o.x.count} ${o.x.count === 1 ? 'entry' : 'entries'}</span></div><select class="imp-sel" data-gi="${o.i}" aria-label="${esc(o.x.wcat)}">${opt(type, o.x.target)}</select></div>`).join('');
+  };
+  const newAcc = plan.accNames.filter(n=>!pstate.accounts.some(a=>String(a.name).toLowerCase() === n.toLowerCase()));
+  const exp = plan.rows.filter(r=>r.type === 'expense').length, inc = plan.rows.length - exp;
+  const dates = plan.rows.concat(plan.transfers).map(r=>r.date).sort();
+  showSheet(`<div class="sheet-title">Preview</div>
+    <div class="imp-sum"><b>${plan.total}</b> entries to add: ${exp} expenses, ${inc} income, ${plan.transfers.length} transfers${dates.length ? '<br>' + esc(dates[0]) + ' to ' + esc(dates[dates.length - 1]) : ''}</div>
+    ${plan.dupes ? `<div class="add-hint">${plan.dupes} already imported, skipped.</div>` : ''}
+    ${plan.rounded ? `<div class="add-hint">${plan.rounded} amounts with cents are rounded to whole rupiah.</div>` : ''}
+    ${plan.unpaired ? `<div class="add-hint">${plan.unpaired} one-sided transfer rows will be left out.</div>` : ''}
+    <div class="add-glabel-plain">Accounts</div>
+    ${plan.accNames.map((n, i)=>`<div class="imp-row"><div class="imp-l"><span>${esc(n)}${newAcc.indexOf(n) >= 0 ? ' (new)' : ''}</span><span class="n">These entries add up to ${fmt(plan.net[n] || 0)}</span></div><input class="imp-bal" inputmode="numeric" data-an="${i}" placeholder="Balance today" aria-label="Balance today for ${esc(n)}"></div>`).join('')}
+    <div class="add-hint">The Wallet export has no starting balances, so type each account's real balance today. Leave it empty to use the sum of these entries.</div>
+    <div class="imp-scroll">${sec('expense', 'Expense categories')}${sec('income', 'Income categories')}</div>
+    <div class="imp-actions"><button class="btn-primary" id="impGo"${plan.total ? '' : ' disabled'}>Import ${plan.total} entries</button>
+    <button class="btn-secondary" id="impCancel">Cancel</button></div>`, (w)=>{
+    w.querySelectorAll('.imp-bal').forEach(inp=>{ inp.oninput = ()=>{ const raw = inp.value.replace(/[^0-9-]/g, ''); const neg = raw.indexOf('-') === 0; const digits = raw.replace(/-/g, ''); const nme = plan.accNames[Number(inp.getAttribute('data-an'))]; if(digits === ''){ delete plan.balances[nme]; inp.value = neg ? '-' : ''; return; } const v = (neg ? -1 : 1) * Number(digits); plan.balances[nme] = v; inp.value = (neg ? '-' : '') + String(digits).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }; });
+    w.querySelectorAll('.imp-sel').forEach(s=>{ s.onchange = ()=>{ plan.groups[Number(s.getAttribute('data-gi'))].target = s.value; }; });
+    w.querySelector('#impCancel').onclick = ()=> closeSheet(w);
+    w.querySelector('#impGo').onclick = ()=>{ closeSheet(w); runWalletImport(plan); };
+  });
+}
+function exportPersonalBackup(){
+  const obj = { app: '1705-personal', version: APP_VERSION, exportedAt: new Date().toISOString(), data: pClean(pstate) };
+  const d = new Date().toISOString().slice(0, 10);
+  deliverFile('1705-personal-backup-' + d + '.json', 'application/json', JSON.stringify(obj, null, 1)).then(r=>{
+    if(r !== 'cancelled') showUndoToast('Personal backup ready', null, 'OK');
+  });
+}
+function restorePersonalBackup(){
+  pickTextFile('.json,application/json,text/plain,*/*', (text)=>{
+    let obj = null;
+    try{ obj = JSON.parse(text); }catch(e){}
+    const dta = obj && obj.app === '1705-personal' && obj.data;
+    if(!dta || !Array.isArray(dta.transactions) || !Array.isArray(dta.accounts)){
+      showSheet(`<div class="sheet-title">Not a personal backup</div><div class="add-hint">That file is not a 1705 personal backup.</div><button class="btn-secondary" id="okBtn">OK</button>`, (w)=>{ w.querySelector('#okBtn').onclick = ()=> closeSheet(w); });
+      return;
+    }
+    showSheet(`<div class="sheet-title">Replace personal data?</div>
+      <div class="add-hint">Your personal ledger now has ${pstate.transactions.length} entries. The backup has ${dta.transactions.length}. Restoring replaces what is there now. Family data is not touched.</div>
+      <button class="btn-primary" id="rsGo">Restore backup</button>
+      <button class="btn-secondary" id="rsNo">Cancel</button>`, (w)=>{
+      w.querySelector('#rsNo').onclick = ()=> closeSheet(w);
+      w.querySelector('#rsGo').onclick = ()=>{
+        closeSheet(w);
+        const before = cloneData(pstate);
+        pstate = pClean(Object.assign(personalDefault(), dta));
+        saveLedger('personal'); render();
+        showUndoToast('Personal data restored', ()=>{ pstate = before; saveLedger('personal'); render(); });
+      };
+    });
+  });
+}
+// ===== WALLET IMPORT END =====
+
 // ===== BACKUP CORE START =====
-const APP_VERSION = '25';
+const APP_VERSION = '39';
 const BACKUP_APP_ID = '1705-finance';
 const LAST_BACKUP_KEY = 'last-backup-at';
 const BACKUP_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -1341,7 +1800,8 @@ function normalizeBackupData(raw){
   for(let i = 0; i < raw.transactions.length; i++){
     const t = raw.transactions[i];
     if(!isObj(t) || !str(t.id)) return fail('Transaction #' + (i + 1) + ' has no valid id.');
-    if(t.type !== 'expense' && t.type !== 'income') return fail('Transaction #' + (i + 1) + ' has an unknown type.');
+    if(t.type !== 'expense' && t.type !== 'income' && t.type !== 'transfer') return fail('Transaction #' + (i + 1) + ' has an unknown type.');
+    if(t.type === 'transfer' && (!str(t.accountId) || !str(t.toAccountId))) return fail('Transaction #' + (i + 1) + ' is a transfer without both accounts.');
     if(!numeric(t.amount)) return fail('Transaction #' + (i + 1) + ' has no valid amount.');
     if(!str(t.date) || !BACKUP_DATE_RE.test(t.date)) return fail('Transaction #' + (i + 1) + ' has no valid date.');
     if(!str(t.category)) return fail('Transaction #' + (i + 1) + ' has no category.');
@@ -1350,7 +1810,8 @@ function normalizeBackupData(raw){
     out.transactions.push(Object.assign({}, t, {
       amount: Number(t.amount),
       note: typeof t.note === 'string' ? t.note : '',
-      accountId: str(t.accountId) ? t.accountId : null
+      accountId: str(t.accountId) ? t.accountId : null,
+      toAccountId: str(t.toAccountId) ? t.toAccountId : null
     }));
   }
 
@@ -1428,8 +1889,9 @@ function csvCell(v){
 function transactionsToCsv(){
   const rows = [['Date', 'Type', 'Amount', 'Category', 'Person', 'Account', 'To/From']];
   sortedTransactions().forEach(t=>{
-    const acc = state.accounts.find(a=>a.id === t.accountId);
-    rows.push([t.date, t.type === 'income' ? 'Income' : 'Expense', Number(t.amount), catInfo(t.type, t.category).label, personName(t.person), acc ? acc.name : '', t.note || '']);
+    const acc = LG().accounts.find(a=>a.id === t.accountId);
+    const toAccX = LG().accounts.find(a=>a.id === t.toAccountId);
+    rows.push([t.date, t.type === 'income' ? 'Income' : (t.type === 'transfer' ? 'Transfer' : 'Expense'), Number(t.amount), t.type === 'transfer' ? 'Transfer' : catInfo(t.type, t.category).label, personName(t.person), t.type === 'transfer' ? ((acc ? acc.name : '') + ' > ' + (toAccX ? toAccX.name : '')) : (acc ? acc.name : ''), t.note || '']);
   });
   return '\uFEFF' + rows.map(r=>r.map((c, i)=> i === 2 ? String(c) : csvCell(c)).join(',')).join('\r\n') + '\r\n';
 }
@@ -1880,7 +2342,7 @@ function dayGroups(list, totalsSource){
   (totalsSource || list || []).forEach(t=>{
     const o = totals[t.date] || (totals[t.date] = { spent: 0, income: 0 });
     const a = Number(t.amount) || 0;
-    if(t.type === 'income') o.income += a; else o.spent += a;
+    if(t.type === 'income') o.income += a; else if(t.type === 'expense') o.spent += a;
   });
   groups.forEach(g=>{ const o = totals[g.date]; if(o){ g.spent = o.spent; g.income = o.income; } });
   return groups;
@@ -2131,6 +2593,9 @@ document.addEventListener('click', (e)=>{
   try{ if(!window.matchMedia('(pointer: coarse)').matches && typeof el.showPicker === 'function') el.showPicker(); }catch(err){}
 });
 
+// Pressing Save while the keyboard is open used to move the button (the keypad comes back on blur) and swallow the tap.
+document.addEventListener('mousedown', (e)=>{ if(e.target && e.target.closest && e.target.closest('.add-save')) e.preventDefault(); });
+
 // ---------- DISPLAY INFO (shown in the Sync status sheet, so layout problems can be read off a screenshot) ----------
 function displayInfo(){
   let standalone = false, lvh = '?', page = '?';
@@ -2160,13 +2625,55 @@ function fmt(n){
 }
 
 function allCats(type){ return type === 'income' ? state.categories.income : state.categories.expense; }
+
+// What an entry does to account balances. Expense: money out. Income: money in. Transfer: out of one account, into another.
+function txEffects(t){
+  const a = Number(t && t.amount) || 0;
+  if(!t) return [];
+  if(t.type === 'transfer'){
+    const out = [];
+    if(t.accountId) out.push([t.accountId, -a]);
+    if(t.toAccountId) out.push([t.toAccountId, a]);
+    return out;
+  }
+  return t.accountId ? [[t.accountId, t.type === 'income' ? a : -a]] : [];
+}
+function applyTxEffects(t, dir, L){
+  txEffects(t).forEach(function(e){
+    const acc = (L || LG()).accounts.find(function(x){ return x.id === e[0]; });
+    if(acc) acc.balance = Number(acc.balance) + e[1] * dir;
+  });
+}
+
+// Categories added in v35 reach existing data once. Choosing to delete one later sticks.
+const NEW_CATS_V35 = ['car', 'travel', 'subscriptions', 'gifts', 'bank_fees', 'cash_withdrawal'];
+function ensureNewCats(){
+  if(!state || !state.settings || state.settings.catsV35) return;
+  const list = (state.categories && state.categories.expense) || [];
+  const have = new Set(list.map(function(c){ return c.id; }));
+  const add = DEFAULT_EXPENSE_CATS.filter(function(c){ return NEW_CATS_V35.indexOf(c.id) >= 0 && !have.has(c.id); }).map(function(c){ return Object.assign({}, c); });
+  const at = list.findIndex(function(c){ return c.id === 'other'; });
+  if(add.length){ if(at >= 0) list.splice.apply(list, [at, 0].concat(add)); else add.forEach(function(c){ list.push(c); }); }
+  state.settings.catsV35 = true;
+  saveState();
+}
+
+let PICK_L = null;   // the form sets this when it needs the other ledger's accounts
+function openTransferPickerSheet(title, current, exclude, onPick){
+  const PL = PICK_L || LG(); PICK_L = null;
+  const row = (a)=>`<div class="pick-row ${a.id === current ? 'active' : ''}" data-pick="${esc(a.id)}"><div class="pick-main"><b>${esc(a.name)}</b><small>${esc(fmt(a.balance))}</small></div><span class="pick-check"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></div>`;
+  const rows = PL.accounts.filter(a=>a.id !== exclude).map(row);
+  showSheet(`<div class="sheet-title">${esc(title)}</div><div class="menu-group">${rows.join('')}</div>`, (w)=>{
+    w.querySelectorAll('[data-pick]').forEach(r=>{ r.onclick = ()=>{ onPick(r.getAttribute('data-pick')); closeSheet(w); }; });
+  });
+}
 function catInfo(type, id){
   return allCats(type).find(c=>c.id===id) || {label:'Other', icon:'📦'};
 }
 function personName(key){ return key === 'p2' ? state.settings.person2 : state.settings.person1; }
 function personInitial(key){ return personName(key).trim().charAt(0).toUpperCase() || '?'; }
 
-function totalBalance(){ return state.accounts.reduce((s,a)=>s + Number(a.balance||0), 0); }
+function totalBalance(){ return LG().accounts.reduce((s,a)=>s + Number(a.balance||0), 0); }
 
 function isThisMonth(dateStr){
   const d = new Date(dateStr);
@@ -2217,7 +2724,7 @@ function filterLabel(filter){
 function filteredSpend(){
   const out = { p1:0, p2:0, all:0 };
   const filter = ui.spendFilter;
-  state.transactions.forEach(t=>{
+  LG().transactions.forEach(t=>{
     if(t.type!=='expense') return;
     if(!inFilterRange(t.date, filter)) return;
     if(filter.categories.length && !filter.categories.includes(t.category)) return;
@@ -2247,7 +2754,7 @@ function trendPeriodLabel(months){
 function trendDataForMonth(monthDate){
   const y = monthDate.getFullYear(), m = monthDate.getMonth();
   let all = 0, p1 = 0, p2 = 0;
-  state.transactions.forEach(t=>{
+  LG().transactions.forEach(t=>{
     if(t.type !== 'expense') return;
     const d = new Date(t.date+'T12:00:00');
     if(d.getFullYear()===y && d.getMonth()===m){
@@ -2303,7 +2810,7 @@ const PIE_COLORS = ['#CCF180', '#5FC7FF', '#FF9F0A', '#BF5AF2', '#FF6B6B', '#8E8
 function categoryBreakdown(){
   const filter = ui.spendFilter;
   const totals = {};
-  state.transactions.forEach(t=>{
+  LG().transactions.forEach(t=>{
     if(t.type !== 'expense') return;
     if(!inFilterRange(t.date, filter)) return;
     totals[t.category] = (totals[t.category] || 0) + Number(t.amount);
@@ -2357,7 +2864,7 @@ function renderCategoryPie(){
 }
 
 function budgetSpent(categoryId){
-  return state.transactions.filter(t=>t.type==='expense' && t.category===categoryId && isThisMonth(t.date))
+  return LG().transactions.filter(t=>t.type==='expense' && t.category===categoryId && isThisMonth(t.date))
     .reduce((s,t)=>s+Number(t.amount),0);
 }
 
@@ -2370,15 +2877,20 @@ const ICON_AGAIN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 const ICON_TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>';
 
 function txIconHtml(type, catId){
+  if(type === 'transfer') return `<div class="tx-icon">${icn('data-transfer-both', 28)}</div>`;
   return `<div class="tx-icon" style="--c:${catColor(type, catId)}">${catInfo(type, catId).icon}</div>`;
 }
 
 function renderTxRow(t){
   const info = catInfo(t.type, t.category);
-  const acc = state.accounts.find(a=>a.id===t.accountId);
-  const title = (t.note && t.note.trim()) ? t.note.trim() : info.label;
-  const subParts = [personName(t.person)];
-  if(t.accountId && acc){ subParts.push(acc.name); }
+  const acc = LG().accounts.find(a=>a.id===t.accountId);
+  const toAcc = LG().accounts.find(a=>a.id===t.toAccountId);
+  const isTr = t.type === 'transfer';
+  const title = isTr ? 'Transfer' : ((t.note && t.note.trim()) ? t.note.trim() : info.label);
+  const subParts = ui.scope === 'personal' ? [] : [personName(t.person)];
+  if(ui.scope === 'personal' && t.type !== 'transfer' && t.note && t.note.trim()) subParts.push(info.label);
+  if(isTr){ subParts.unshift((acc ? acc.name : 'Account') + ' → ' + (toAcc ? toAcc.name : 'Account')); }
+  else if(t.accountId && acc){ subParts.push(acc.name); }
   return `<div class="row-wrap" data-tx="${t.id}">
     <div class="row-actions">
       <button type="button" class="act again" data-act="again">${ICON_AGAIN}Add again</button>
@@ -2390,7 +2902,7 @@ function renderTxRow(t){
         <div class="tx-cat">${esc(title)}</div>
         <div class="tx-sub">${subParts.map(esc).join(' · ')}</div>
       </div>
-      <div class="tx-amt ${t.type}">${t.type==='income' ? '+' : '−'}${fmt(t.amount)}</div>
+      <div class="tx-amt ${t.type}">${isTr ? '' : (t.type==='income' ? '+' : '−')}${fmt(t.amount)}</div>
     </div>
   </div>`;
 }
@@ -2476,36 +2988,39 @@ function bindTxRows(container){
 }
 
 function swipeDelete(w, txId){
+  const t0 = LG().transactions.find(x=>x.id === txId);
+  if(t0 && twinOf(t0)){ closeSwipe(w); requestDelete(txId); return; }
   const h = w.offsetHeight;
   closeSwipe(w);
   w.style.height = h + 'px'; void w.offsetHeight; w.style.height = '0px'; w.classList.add('removed');   // fold the row away...
   setTimeout(()=> deleteTransactionWithUndo(txId), 240);                                              // ...then really delete it (with Undo)
 }
 function swipeAddAgain(txId){
-  const t = state.transactions.find(x=>x.id === txId);
+  const t = LG().transactions.find(x=>x.id === txId);
   if(!t) return;
-  openAddTxSheet({ txType: t.type, person: t.person, accountId: t.accountId || null, prefill: { amount: t.amount, note: t.note, category: t.category, date: todayISO() } });
+  openAddTxSheet({ txType: t.type, person: t.person, accountId: t.accountId || null, toAccountId: t.toAccountId || null, prefill: { amount: t.amount, note: t.note, category: t.category, date: todayISO() } });
 }
 
 // Delete an entry (putting money back in its account) and offer Undo. Used by the entry screen and by swiping.
-function deleteTransactionWithUndo(txId){
-  const t = state.transactions.find(x=>x.id === txId);
+function deleteTransactionWithUndo(txId, withTwin){
+  const t = LG().transactions.find(x=>x.id === txId);
   if(!t) return;
-  const removed = t;
-  const acc = state.accounts.find(a=>a.id === t.accountId);
-  if(acc){ acc.balance = Number(acc.balance) - (t.type === 'income' ? Number(t.amount) : -Number(t.amount)); }
-  state.transactions = state.transactions.filter(x=>x.id !== txId);
-  saveState(); render();
-  showUndoToast('Transaction deleted', ()=>{
-    state.transactions.push(removed);
-    const a = state.accounts.find(x=>x.id === removed.accountId);
-    if(a){ a.balance = Number(a.balance) + (removed.type === 'income' ? Number(removed.amount) : -Number(removed.amount)); }
-    saveState(); render();
+  const nameA = ui.scope, tw = withTwin ? twinOf(t) : null;
+  const twId = tw ? tw.tx.id : null, twTx = tw ? tw.tx : null, nameB = tw ? tw.name : null;
+  applyTxEffects(t, -1);
+  LG().transactions = LG().transactions.filter(x=>x.id !== txId);
+  if(tw){ applyTxEffects(twTx, -1, tw.ledger); tw.ledger.transactions = tw.ledger.transactions.filter(x=>x.id !== twId); }
+  saveLedger(tw ? 'both' : nameA); render();
+  showUndoToast(tw ? 'Deleted from both' : 'Transaction deleted', ()=>{
+    const LA = ledgerByName(nameA);
+    LA.transactions.push(t); applyTxEffects(t, 1, LA);
+    if(tw){ const LB = ledgerByName(nameB); LB.transactions.push(twTx); applyTxEffects(twTx, 1, LB); }
+    saveLedger(tw ? 'both' : nameA); render();
   });
 }
 
 function sortedTransactions(){
-  return [...state.transactions].sort((a,b)=> new Date(b.date) - new Date(a.date) || (b.createdAt||0)-(a.createdAt||0));
+  return [...LG().transactions].sort((a,b)=> new Date(b.date) - new Date(a.date) || (b.createdAt||0)-(a.createdAt||0));
 }
 
 function historyRangeLabel(f){
@@ -2527,8 +3042,9 @@ function historyMatchesFilters(t){
   if(f.query){
     const q = f.query.toLowerCase();
     const info = catInfo(t.type, t.category);
-    const acc = state.accounts.find(a=>a.id===t.accountId);
-    const haystack = [info.label, personName(t.person), acc ? acc.name : '', t.note || ''].join(' ').toLowerCase();
+    const acc = LG().accounts.find(a=>a.id===t.accountId);
+    const toAccS = LG().accounts.find(a=>a.id===t.toAccountId);
+    const haystack = [t.type === 'transfer' ? 'transfer' : info.label, personName(t.person), acc ? acc.name : '', toAccS ? toAccS.name : '', t.note || ''].join(' ').toLowerCase();
     if(!haystack.includes(q)) return false;
   }
   if(f.range && f.range !== 'all'){
@@ -2558,7 +3074,7 @@ function activeQuickFilterSummary(){
   const parts = [];
   if(f.range !== 'all') parts.push(historyRangeLabel(f));
   if(f.person) parts.push(personName(f.person));
-  if(f.type) parts.push(f.type === 'expense' ? 'Expenses' : 'Income');
+  if(f.type) parts.push(f.type === 'expense' ? 'Expenses' : (f.type === 'transfer' ? 'Transfers' : 'Income'));
   if(f.categories && f.categories.length) parts.push(f.categories.length + (f.categories.length===1?' category':' categories'));
   return parts.join(' · ');
 }
@@ -2632,7 +3148,7 @@ function renderHistoryView(){
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
       Back
     </button>
-    <div class="history-title">All activity</div>
+    <div class="history-title">${ui.scope === 'personal' ? 'Personal activity' : 'All activity'}</div>
   </div>
   <div class="history-toolbar">
     <input type="text" id="historySearch" class="search-input" placeholder="Search category, person, note" value="${esc(ui.historyFilter.query)}">
@@ -2647,6 +3163,7 @@ function renderHistoryView(){
 function render(){
   const root = document.getElementById('pageInner');
   openSwipeRow = null;
+  if(!FIREBASE_CONFIGURED || hasSyncedOnce){ try{ ensureNewCats(); }catch(e){} }
 
   if(FIREBASE_CONFIGURED && !hasSyncedOnce && !recoveryPromptShown){
     root.innerHTML = renderLoadingView();
@@ -2675,7 +3192,7 @@ function render(){
   const bal = totalBalance();
   const spend = filteredSpend();
 
-  let html = '';
+  let html = `<div class="chip-filter-row" id="scopeTabs" style="margin-bottom:12px"><button class="chip-filter ${ui.scope === 'family' ? 'active' : ''}" data-scope="family">Family</button><button class="chip-filter ${ui.scope === 'personal' ? 'active' : ''}" data-scope="personal">Personal</button></div>${personalNoticeHtml()}`;
 
   // Balance card
   html += `<div class="balance-card">
@@ -2684,7 +3201,7 @@ function render(){
       <button class="eye-btn" id="eyeBtn">${ui.showBalance ? eyeOpenSVG() : eyeClosedSVG()}</button>
     </div>
     <div class="balance-amount">${ui.showBalance ? fmt(bal) : '••••••'}</div>
-    <div class="balance-sub">${state.accounts.length} account${state.accounts.length===1?'':'s'}</div>
+    <div class="balance-sub">${LG().accounts.length} account${LG().accounts.length===1?'':'s'}</div>
   </div>`;
 
   // Food expiry reminder
@@ -2693,7 +3210,7 @@ function render(){
     const tone = expiryLabel(i.expiryDate).tone;
     return tone === 'red' || tone === 'orange';
   });
-  if(expiringItems.length > 0){
+  if(ui.scope === 'family' && expiringItems.length > 0){
     html += `<div class="expiry-banner" id="expiryBanner">
       <div class="expiry-banner-icon">⏰</div>
       <div class="expiry-banner-text"><b>${expiringItems.length} food item${expiringItems.length===1?'':'s'}</b> need attention</div>
@@ -2705,7 +3222,7 @@ function render(){
   let backupSnoozeUntil = 0;
   try{ backupSnoozeUntil = Number(localStorage.getItem('backup-snooze-until')) || 0; }catch(e){}
   const lastBackup = getLastBackupAt();
-  if(shouldShowBackupReminder(lastBackup, backupSnoozeUntil)){
+  if(ui.scope === 'family' && shouldShowBackupReminder(lastBackup, backupSnoozeUntil)){
     const backupDays = (lastBackup && !isNaN(lastBackup.getTime())) ? Math.floor((Date.now() - lastBackup.getTime()) / 86400000) : null;
     html += `<div class="expiry-banner" id="backupBanner">
       <div class="expiry-banner-icon">💾</div>
@@ -2716,7 +3233,7 @@ function render(){
   }
 
   // Recurring entries that are due
-  const dueList = dueRecurring(state.recurring);
+  const dueList = dueRecurring(LG().recurring);
   if(dueList.length > 0){
     html += `<div class="section">
       <div class="section-head"><div class="section-title">Due</div></div>
@@ -2736,14 +3253,14 @@ function render(){
   // Accounts
   html += `<div class="section">
     <div class="section-head"><div class="section-title">Accounts</div></div>`;
-  if(state.accounts.length === 0){
+  if(LG().accounts.length === 0){
     html += `<button class="add-account-full" id="addAccountCard">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
       Add your first account
     </button>`;
   } else {
     html += `<div class="accounts-row">`;
-    state.accounts.forEach(a=>{
+    LG().accounts.forEach(a=>{
       html += `<div class="account-card" data-account="${a.id}">
         <div class="account-type-badge ${a.type==='Regular Savings'?'savings':''}">${a.type==='Regular Savings' ? 'Savings' : 'Term deposit'}</div>
         <div class="account-name">${esc(a.name)}</div>
@@ -2760,7 +3277,7 @@ function render(){
 
   // Expenses: Summary / Trend / Categories
   const trendMonths = getTrendMonths();
-  const cmp = ui.expenseTab === 'summary' ? comparePeriods(state.transactions, ui.spendFilter) : null;
+  const cmp = ui.expenseTab === 'summary' ? comparePeriods(LG().transactions, ui.spendFilter) : null;
   const cmpHtml = (c, long)=>{
     if(!c || !c.change) return '';
     const ch = c.change, label = esc(long ? cmp.label : cmp.short);
@@ -2791,7 +3308,7 @@ function render(){
       <div class="spend-all-label">All</div>
       <div class="spend-all-right"><div class="spend-all-amount">${fmt(spend.all||0)}</div>${cmpHtml(cmp && cmp.all, true)}</div>
     </div>
-    <div class="spend-grid">
+    ${ui.scope === 'personal' ? '' : `    <div class="spend-grid">
       <div class="spend-card" id="spendCardP1">
         <div class="spend-person"><div class="avatar p1">${esc(personInitial('p1'))}</div><div class="spend-name">${esc(state.settings.person1)}</div></div>
         <div class="spend-amount">${fmt(spend.p1||0)}</div>
@@ -2803,6 +3320,7 @@ function render(){
         ${cmpHtml(cmp && cmp.p2, false)}
       </div>
     </div>
+`}
     <button class="recap-row" id="openRecapBtn">
       <span class="recap-ic">📊</span>
       <span class="recap-text"><b>Monthly recap</b><span>${esc(monthLabel(recapMonth.y, recapMonth.m))}</span></span>
@@ -2817,10 +3335,10 @@ function render(){
       <div class="section-title">Budgets</div>
       <button class="section-action" id="addBudgetBtn">+ Add</button>
     </div>`;
-  if(state.budgets.length === 0){
+  if(LG().budgets.length === 0){
     html += `<div class="empty-state">No budgets yet. Set a monthly limit per category.</div>`;
   } else {
-    state.budgets.forEach(b=>{
+    LG().budgets.forEach(b=>{
       const spent = budgetSpent(b.category);
       const pace = budgetPace(b.limit, spent);
       const pct = Math.min(100, Math.round((spent / Math.max(1,b.limit))*100));
@@ -3112,6 +3630,9 @@ function openFoodFormSheet(existing, prefill){
 
 function attachHomeListeners(){
   document.getElementById('eyeBtn').onclick = ()=>{ ui.showBalance = !ui.showBalance; render(); };
+  document.querySelectorAll('#scopeTabs [data-scope]').forEach(b=>{ b.onclick = ()=> setScope(b.getAttribute('data-scope')); });
+  const pnBtn = document.getElementById('pNoteBtn');
+  if(pnBtn) pnBtn.onclick = ()=>{ if(pStatus === 'denied') openPersonalFixSheet(); else personalRestart(true); };
   const expiryBanner = document.getElementById('expiryBanner');
   if(expiryBanner) expiryBanner.onclick = ()=>{
     ui.tab = 'food';
@@ -3338,14 +3859,14 @@ function openAddAccountSheet(){
       const name = wrap.querySelector('#accName').value.trim();
       const bal = parseFloat(wrap.querySelector('#accBalance').value || '0');
       if(!name){ wrap.querySelector('#accErr').textContent = 'Enter an account name.'; return; }
-      state.accounts.push({ id: uid(), name, type, balance: isNaN(bal)?0:bal });
-      saveState(); render(); closeSheet(wrap);
+      LG().accounts.push({ id: uid(), name, type, balance: isNaN(bal)?0:bal });
+      saveLedger(); render(); closeSheet(wrap);
     };
   });
 }
 
 function openEditAccountSheet(accountId){
-  const acc = state.accounts.find(a=>a.id===accountId);
+  const acc = LG().accounts.find(a=>a.id===accountId);
   if(!acc) return;
   const html = `
     <div class="sheet-title">Edit account</div>
@@ -3373,16 +3894,16 @@ function openEditAccountSheet(accountId){
       const bal = parseFloat(wrap.querySelector('#accBalance').value || '0');
       if(!name){ wrap.querySelector('#accErr').textContent = 'Enter an account name.'; return; }
       acc.name = name; acc.type = type; acc.balance = isNaN(bal)?0:bal;
-      saveState(); render(); closeSheet(wrap);
+      saveLedger(); render(); closeSheet(wrap);
     };
     wrap.querySelector('#accDelete').onclick = ()=>{
-      const idx = state.accounts.findIndex(a=>a.id===accountId);
-      const removed = idx >= 0 ? state.accounts[idx] : null;
-      state.accounts = state.accounts.filter(a=>a.id!==accountId);
-      saveState(); render(); closeSheet(wrap);
+      const idx = LG().accounts.findIndex(a=>a.id===accountId);
+      const removed = idx >= 0 ? LG().accounts[idx] : null;
+      LG().accounts = LG().accounts.filter(a=>a.id!==accountId);
+      saveLedger(); render(); closeSheet(wrap);
       if(removed) showUndoToast('Account deleted', ()=>{
-        state.accounts.splice(Math.min(idx, state.accounts.length), 0, removed);
-        saveState(); render();
+        LG().accounts.splice(Math.min(idx, LG().accounts.length), 0, removed);
+        saveLedger(); render();
       });
     };
   });
@@ -3390,9 +3911,10 @@ function openEditAccountSheet(accountId){
 
 // ---------- ADD TRANSACTION ----------
 function openAccountPickerSheet(current, skip, txType, onPick){
+  const PL = PICK_L || LG(); PICK_L = null;
   const row = (id, title, sub, active)=>`<div class="pick-row ${active ? 'active' : ''}" data-pick="${esc(id)}"><div class="pick-main"><b>${esc(title)}</b><small>${esc(sub)}</small></div><span class="pick-check"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></span></div>`;
   const rows = [row('__none__', 'No account', 'Only record it. No balance changes', skip)]
-    .concat(state.accounts.map(a=>row(a.id, a.name, fmt(a.balance) + ' · will go ' + (txType === 'expense' ? 'down' : 'up'), !skip && a.id === current)));
+    .concat(PL.accounts.map(a=>row(a.id, a.name, fmt(a.balance) + ' · will go ' + (txType === 'expense' ? 'down' : 'up'), !skip && a.id === current)));
   showSheet(`<div class="sheet-title">${txType === 'expense' ? 'Pay from' : 'Add to'}</div><div class="menu-group">${rows.join('')}</div>`, (w)=>{
     w.querySelectorAll('[data-pick]').forEach(r=>{ r.onclick = ()=>{ onPick(r.getAttribute('data-pick')); closeSheet(w); }; });
   });
@@ -3400,14 +3922,27 @@ function openAccountPickerSheet(current, skip, txType, onPick){
 
 function openAddTxSheet(opts){
   opts = opts || {};
+  const homeL = LG();   // the ledger a recurring entry belongs to
+  let target = opts.editingTx ? ui.scope : (opts.target || ui.scope);   // family | personal | both
+  const L = ()=> (target === 'family' ? state : pstate);
+  const saveScope = ()=> (opts.editingTx && opts.editingTx.linkId) ? 'both' : target;
   const editingTx = opts.editingTx || null;
   const prefill = editingTx ? { amount: editingTx.amount, note: editingTx.note, date: editingTx.date } : (opts.prefill || {});
   let txType = editingTx ? editingTx.type : (opts.txType || 'expense');
-  let category = editingTx ? editingTx.category : (prefill.category || mostUsedCategory(state.transactions, txType, allCats(txType)) || allCats(txType)[0].id);
+  let category = editingTx ? editingTx.category : (prefill.category || mostUsedCategory(L().transactions, txType, allCats(txType)) || allCats(txType)[0].id);
   let person = editingTx ? editingTx.person : (opts.person || getDefaultPerson());
-  const presetAcc = (!editingTx && opts.accountId !== undefined) ? (state.accounts.find(a=>a.id === opts.accountId) ? opts.accountId : null) : undefined;
-  let skipAccount = editingTx ? !editingTx.accountId : (presetAcc !== undefined ? !presetAcc : (txType === 'expense' ? true : state.accounts.length === 0));
-  let accountId = editingTx ? (editingTx.accountId || (state.accounts.length ? state.accounts[0].id : null)) : (presetAcc ? presetAcc : (state.accounts.length ? state.accounts[0].id : null));
+  const lastPAcc = ()=>{ try{ return localStorage.getItem('last-pacc'); }catch(e){ return null; } };
+  const pickDefaultAccount = ()=>{ const l = L().accounts; return (target !== 'family' && l.find(a=>a.id === lastPAcc())) ? lastPAcc() : (l.length ? l[0].id : null); };
+  const presetAcc = (!editingTx && opts.accountId !== undefined) ? (L().accounts.find(a=>a.id === opts.accountId) ? opts.accountId : null) : undefined;
+  let skipAccount = editingTx ? !editingTx.accountId : (presetAcc !== undefined ? !presetAcc : ((txType === 'expense' && target === 'family') ? true : L().accounts.length === 0));
+  let accountId = editingTx ? (editingTx.accountId || (L().accounts.length ? L().accounts[0].id : null)) : (presetAcc ? presetAcc : pickDefaultAccount());
+  let toAccountId = editingTx ? (editingTx.toAccountId || null) : (opts.toAccountId || null);
+  const ensureTransferAccounts = ()=>{
+    const ids = L().accounts.map(a=>a.id);
+    if(ids.indexOf(accountId) < 0) accountId = ids[0] || null;
+    if(ids.indexOf(toAccountId) < 0 || toAccountId === accountId) toAccountId = ids.find(i=>i !== accountId) || null;
+  };
+  if(txType === 'transfer') ensureTransferAccounts();
 
   const origAmount = (prefill.amount != null && prefill.amount !== '') ? Number(prefill.amount) : null;
   let digits = (origAmount && origAmount > 0) ? String(Math.round(origAmount)) : '';
@@ -3424,10 +3959,18 @@ function openAddTxSheet(opts){
   const KEYS = ['1','2','3','4','5','6','7','8','9','000','0','back'];
 
   function sizeClass(shown){ return shown.length > 12 ? ' sm' : shown.length > 9 ? ' md' : ''; }
+  function scopeChipHtml(){
+    if(txType === 'transfer') return '';
+    if(editingTx && !editingTx.linkId) return '';
+    const cur = editingTx ? 'both' : target;
+    const lab = { family: 'Family', both: 'Both', personal: 'Just me' }[cur];
+    const ic = { family: 'home-alt', both: 'data-transfer-both', personal: 'user' }[cur];
+    return '<button type="button" class="achip" id="scopeChip" aria-label="Counts toward: ' + lab + '">' + icn(ic) + '<span id="scopeChipText">' + lab + '</span></button>';
+  }
 
   function bodyHtml(){
-    const cats = categoriesByUsage(state.transactions, txType, allCats(txType));
-    const acc = state.accounts.find(a=>a.id === accountId);
+    const cats = categoriesByUsage(L().transactions, txType, allCats(txType));
+    const acc = L().accounts.find(a=>a.id === accountId);
     const accLabel = (skipAccount || !acc) ? 'Account' : acc.name;
     const shown = formatDigits(digits, CURRENCY_LOCALE);
     return `
@@ -3437,6 +3980,7 @@ function openAddTxSheet(opts){
         <div class="segmented" id="txTypeSeg">
           <button type="button" data-val="expense" class="${txType==='expense'?'active':''}">Expense</button>
           <button type="button" data-val="income" class="${txType==='income'?'active':''}">Income</button>
+          <button type="button" data-val="transfer" class="${txType==='transfer'?'active':''}">Transfer</button>
         </div>
         <span class="add-head-spacer"></span>
       </div>
@@ -3444,21 +3988,34 @@ function openAddTxSheet(opts){
         ${editingTx ? '<div class="add-caption">Editing entry</div>' : ''}
         <div class="amount-line${sizeClass(shown)}" id="amtLine"><span class="cur">${esc(state.settings.currency)}</span><span class="val num ${digits ? '' : 'zero'}" id="amtVal">${shown}</span><span class="caret"></span></div>
       </div>
-      <div class="add-place">${PIN}<input type="text" id="txNote" autocomplete="off" enterkeyhint="done" placeholder="${txType==='expense' ? 'Place (optional)' : 'From (optional)'}" value="${esc(noteVal)}"></div>
-      <div class="add-sugs" id="noteSuggest" style="display:none;"></div>
+      <div class="add-group${txType === 'transfer' ? ' is-hidden' : ''}" role="group" aria-label="Category">
+        <div class="add-glabel">${txType === 'expense' ? 'Category' : 'Category'}</div>
       <div class="add-tiles" id="catGrid">
         ${cats.map(c=>`<button type="button" class="cat-chip ${c.id===category?'active':''}" data-cat="${esc(c.id)}"><span class="sq" style="--c:${catColor(txType, c.id)}">${c.icon}</span><span class="lb">${esc(c.label)}</span></button>`).join('')}
       </div>
+      <div class="add-place">${PIN}<input type="text" id="txNote" autocomplete="off" enterkeyhint="done" placeholder="${txType==='expense' ? 'Place (optional)' : 'From (optional)'}" value="${esc(noteVal)}"></div>
+      <div class="add-sugs" id="noteSuggest" style="display:none;"></div>
+      </div>
+      <div class="add-group${txType === 'transfer' ? '' : ' is-hidden'}" role="group" aria-label="Move money">
+        <div class="add-glabel">Move money</div>
+        ${L().accounts.length < 2 ? '<div class="add-hint">Add a second account to move money between accounts.</div>' : `
+        <button type="button" class="add-pick" id="fromChip"><span class="pk-l">From</span><span class="pk-v" id="fromText">${esc((L().accounts.find(a=>a.id === accountId) || {}).name || '–')}</span><span class="pk-s" id="fromBal">${esc(fmt((L().accounts.find(a=>a.id === accountId) || {}).balance))}</span></button>
+        <button type="button" class="add-pick" id="toChip"><span class="pk-l">To</span><span class="pk-v" id="toText">${esc((L().accounts.find(a=>a.id === toAccountId) || {}).name || '–')}</span><span class="pk-s" id="toBal">${esc(fmt((L().accounts.find(a=>a.id === toAccountId) || {}).balance))}</span></button>`}
+      </div>
+      <div class="add-group" role="group" aria-label="Details">
+        <div class="add-glabel">${(L().accounts.length && txType !== 'transfer') ? 'Details' : 'Details'}</div>
       <div class="add-chips">
-        <button type="button" class="achip" id="personChip"><span class="dot ${person}">${esc(personInitial(person))}</span><span id="personChipText">${esc(person === 'p1' ? state.settings.person1 : state.settings.person2)}</span></button>
+        <button type="button" class="achip" id="personChip" aria-label="Who: ${esc(person === 'p1' ? state.settings.person1 : state.settings.person2)}"><span class="dot ${person}">${esc(personInitial(person))}</span><span id="personChipText">${esc(person === 'p1' ? state.settings.person1 : state.settings.person2)}</span></button>
         <label class="achip" id="dateChip">${CAL}<span id="dateChipText">${esc(shortDateLabel(dateVal))}</span><input type="date" id="txDate" value="${esc(dateVal)}"></label>
-        ${state.accounts.length ? `<button type="button" class="achip ${skipAccount ? 'muted' : ''}" id="accChip">${CARD}<span id="accChipText">${esc(accLabel)}</span></button>` : ''}
+        ${(L().accounts.length && txType !== 'transfer') ? `<button type="button" class="achip ${skipAccount ? 'muted' : ''}" id="accChip">${CARD}<span id="accChipText">${esc(accLabel)}</span></button>` : ''}
+        ${scopeChipHtml()}
+      </div>
       </div>
       <div class="field-error" id="txErr"></div>
       <div class="add-keypad" id="keypad">
         ${KEYS.map(k=>`<button type="button" class="add-key ${k==='000' ? 'small' : ''}" data-k="${k}" ${k==='back' ? 'aria-label="Delete"' : ''}>${k==='back' ? BACK : k}</button>`).join('')}
       </div>
-      <button type="button" class="add-save" id="txSave" ${amountValue() > 0 ? '' : 'disabled'}>${editingTx ? 'Save changes' : 'Save ' + (txType === 'expense' ? 'expense' : 'income')}</button>
+      <button type="button" class="add-save" id="txSave" ${amountValue() > 0 ? '' : 'disabled'}>${editingTx ? 'Save changes' : 'Save ' + (txType === 'expense' ? 'expense' : (txType === 'transfer' ? 'transfer' : 'income'))}</button>
     `;
   }
 
@@ -3500,7 +4057,7 @@ function openAddTxSheet(opts){
     // ----- place + suggestions: your usual places are one tap away -----
     function showSuggestions(){
       if(sugsHidden || (editingTx && !noteFocused)){ sugBox.style.display = 'none'; return; }
-      const list = noteSuggestions(state.transactions, txType, noteInput.value, allCats(txType).map(c=>c.id), 5);
+      const list = noteSuggestions(L().transactions, txType, noteInput.value, allCats(txType).map(c=>c.id), 5);
       if(!list.length){ sugBox.style.display = 'none'; return; }
       sugBox.innerHTML = list.map((s, i)=>`<button type="button" class="sug" data-sug="${i}">${esc(s.note)}<small>${esc(fmt(s.amount))}</small></button>`).join('');
       sugBox.style.display = '';
@@ -3535,13 +4092,31 @@ function openAddTxSheet(opts){
         if(next === txType) return;
         noteVal = noteInput.value; dateVal = wrap.querySelector('#txDate').value || dateVal;
         txType = next;
-        category = mostUsedCategory(state.transactions, txType, allCats(txType)) || allCats(txType)[0].id;
-        skipAccount = txType === 'expense' ? true : state.accounts.length === 0;
+        if(txType === 'transfer' && target === 'both') target = ui.scope === 'personal' ? 'personal' : 'family';
+        category = mostUsedCategory(L().transactions, txType, allCats(txType)) || allCats(txType)[0].id;
+        skipAccount = (txType === 'expense' && target === 'family') ? true : L().accounts.length === 0;
+        if(txType === 'transfer') ensureTransferAccounts();
         sugsHidden = false;
         wrap.querySelector('#addBody').innerHTML = bodyHtml();
         bind(wrap);
       };
     });
+    const applyTarget = (next)=>{
+      if(next === target) return;
+      noteVal = noteInput.value; dateVal = wrap.querySelector('#txDate').value || dateVal;
+      target = next;
+      accountId = pickDefaultAccount();
+      skipAccount = (txType === 'expense' && target === 'family') ? true : L().accounts.length === 0;
+      sugsHidden = false;
+      wrap.querySelector('#addBody').innerHTML = bodyHtml();
+      bind(wrap);
+    };
+    const scopeChip = wrap.querySelector('#scopeChip');
+    if(scopeChip && !editingTx) scopeChip.onclick = ()=>{
+      showSheet('<div class="sheet-title">Counts toward</div><button class="btn-secondary" data-v="family">Family</button><button class="btn-secondary" data-v="both">Both (same amount in each)</button><button class="btn-secondary" data-v="personal">Just me</button>', (w)=>{
+        w.querySelectorAll('[data-v]').forEach(b=>{ b.onclick = ()=>{ closeSheet(w); applyTarget(b.getAttribute('data-v')); }; });
+      });
+    };
     wrap.querySelectorAll('#catGrid .cat-chip').forEach(chip=>{
       chip.onclick = ()=>{ category = chip.getAttribute('data-cat'); wrap.querySelectorAll('#catGrid .cat-chip').forEach(c=>c.classList.toggle('active', c === chip)); };
     });
@@ -3555,15 +4130,32 @@ function openAddTxSheet(opts){
       dateVal = e.target.value || todayISO();
       wrap.querySelector('#dateChipText').textContent = shortDateLabel(dateVal);
     };
+    const pickA = (cb)=>{ PICK_L = L(); openAccountPickerSheet(accountId, skipAccount, txType, cb); };
+    const pickT = (title, cur, cb)=>{ PICK_L = L(); openTransferPickerSheet(title, cur, null, cb); };
     const accChip = wrap.querySelector('#accChip');
     if(accChip){
-      accChip.onclick = ()=> openAccountPickerSheet(accountId, skipAccount, txType, (id)=>{
+      accChip.onclick = ()=> pickA((id)=>{
         if(id === '__none__'){ skipAccount = true; } else { skipAccount = false; accountId = id; }
-        const acc = state.accounts.find(a=>a.id === accountId);
+        const acc = L().accounts.find(a=>a.id === accountId);
         wrap.querySelector('#accChipText').textContent = (skipAccount || !acc) ? 'Account' : acc.name;
         accChip.classList.toggle('muted', skipAccount);
       });
     }
+
+    // transfers: choose the two accounts
+    const refreshTransfer = ()=>{
+      const f = L().accounts.find(a=>a.id === accountId), t2 = L().accounts.find(a=>a.id === toAccountId);
+      const set = (id, v)=>{ const el = wrap.querySelector(id); if(el) el.textContent = v; };
+      set('#fromText', f ? f.name : '–'); set('#fromBal', f ? fmt(f.balance) : '');
+      set('#toText', t2 ? t2.name : '–'); set('#toBal', t2 ? fmt(t2.balance) : '');
+    };
+    const fromChip = wrap.querySelector('#fromChip'), toChip = wrap.querySelector('#toChip');
+    if(fromChip) fromChip.onclick = ()=> pickT('Move from', accountId, (id)=>{
+      accountId = id; if(toAccountId === id) toAccountId = (L().accounts.find(a=>a.id !== id) || {}).id || null; refreshTransfer();
+    });
+    if(toChip) toChip.onclick = ()=> pickT('Move to', toAccountId, (id)=>{
+      toAccountId = id; if(accountId === id) accountId = (L().accounts.find(a=>a.id !== id) || {}).id || null; refreshTransfer();
+    });
 
     // keep the chosen tile in view when it is further along the row
     const strip = wrap.querySelector('#catGrid'), on = wrap.querySelector('#catGrid .cat-chip.active');
@@ -3578,48 +4170,72 @@ function openAddTxSheet(opts){
       const note = noteInput.value.trim();
       const date = wrap.querySelector('#txDate').value || todayISO();
       if(!amount || amount <= 0){ wrap.querySelector('#txErr').textContent = 'Enter an amount greater than 0.'; return; }
+      if(txType === 'transfer'){
+        if(L().accounts.length < 2 || !accountId || !toAccountId){ wrap.querySelector('#txErr').textContent = 'Add two accounts to move money.'; return; }
+        if(accountId === toAccountId){ wrap.querySelector('#txErr').textContent = 'Pick two different accounts.'; return; }
+        if(editingTx){
+          applyTxEffects(editingTx, -1);
+          Object.assign(editingTx, { type: 'transfer', amount, category: 'transfer', person, accountId, toAccountId, note: '', date });
+          applyTxEffects(editingTx, 1); delete editingTx.linkId;
+        } else {
+          const nt = { id: uid(), type: 'transfer', amount, category: 'transfer', person, accountId, toAccountId, note: '', date, createdAt: Date.now() };
+          L().transactions.push(nt); applyTxEffects(nt, 1, L()); rememberPerson(person);
+        }
+        saveLedger(saveScope()); render(); closeSheet(wrap); return;
+      }
       let acc = null;
-      if(!skipAccount && state.accounts.length){
-        acc = state.accounts.find(a=>a.id === accountId);
+      if(!skipAccount && L().accounts.length){
+        acc = L().accounts.find(a=>a.id === accountId);
         if(!acc){ wrap.querySelector('#txErr').textContent = 'Select an account.'; return; }
       }
       if(editingTx){
-        const oldAcc = state.accounts.find(a=>a.id === editingTx.accountId);
-        if(oldAcc){ oldAcc.balance = Number(oldAcc.balance) - (editingTx.type === 'income' ? Number(editingTx.amount) : -Number(editingTx.amount)); }
-        if(acc){ acc.balance = Number(acc.balance) + (txType === 'income' ? amount : -amount); }
+        applyTxEffects(editingTx, -1);
         editingTx.type = txType; editingTx.amount = amount; editingTx.category = category; editingTx.person = person;
         editingTx.accountId = acc ? acc.id : null; editingTx.note = note; editingTx.date = date;
+        delete editingTx.toAccountId;
+        applyTxEffects(editingTx, 1);
+        syncTwin(editingTx);
       } else {
-        state.transactions.push({ id: uid(), type: txType, amount, category, person, accountId: acc ? acc.id : null, note, date, createdAt: Date.now() });
-        if(acc){ acc.balance = Number(acc.balance) + (txType === 'income' ? amount : -amount); }
+        const ntx = { id: uid(), type: txType, amount, category, person, accountId: acc ? acc.id : null, note, date, createdAt: Date.now() };
+        if(target === 'both'){
+          ntx.linkId = uid();
+          state.transactions.push(Object.assign({}, ntx, { id: uid(), accountId: null }));   // the family copy never touches an account
+          pstate.transactions.push(ntx); applyTxEffects(ntx, 1, pstate);
+        } else { L().transactions.push(ntx); applyTxEffects(ntx, 1, L()); }
+        if(target !== 'family' && acc){ try{ localStorage.setItem('last-pacc', acc.id); }catch(e){} }
         rememberPerson(person);
         if(opts.recurringId){
-          const rr = (state.recurring || []).find(x=>x.id === opts.recurringId);
+          const rr = (homeL.recurring || []).find(x=>x.id === opts.recurringId);
           if(rr) rr.nextDue = nextOccurrence(rr, rr.nextDue);
         }
       }
-      saveState(); render(); closeSheet(wrap);
+      saveLedger(saveScope()); render(); closeSheet(wrap);
     };
   }
 }
 
 
 function openTxDetailSheet(txId){
-  const t = state.transactions.find(x=>x.id===txId);
+  const t = LG().transactions.find(x=>x.id===txId);
   if(!t) return;
   const info = catInfo(t.type, t.category);
-  const acc = state.accounts.find(a=>a.id===t.accountId);
+  const acc = LG().accounts.find(a=>a.id===t.accountId);
+  const kv = (l, v, last)=> `<div style="display:flex; justify-content:space-between; gap:12px; padding:12px 0; ${last ? '' : 'border-bottom:1px solid var(--separator);'} font-size:12px;"><span style="color:var(--label-secondary)">${l}</span><span style="text-align:right; min-width:0; overflow-wrap:anywhere">${v}</span></div>`;
+  const toAccD = LG().accounts.find(a=>a.id === t.toAccountId);
+  const rowsD = ui.scope === 'personal' ? [] : [['Added by', esc(personName(t.person))]];
+  if(t.type === 'transfer'){ rowsD.push(['From', esc(acc ? acc.name : '—')]); rowsD.push(['To', esc(toAccD ? toAccD.name : '—')]); }
+  else rowsD.push(['Account', esc(acc ? acc.name : '—')]);
+  rowsD.push(['Date', esc(t.date)]);
+  if(twinOf(t)) rowsD.push(['Also in', ui.scope === 'personal' ? 'Family' : 'Personal']);
+  if(t.note) rowsD.push([t.type === 'expense' ? 'To' : 'From', esc(t.note)]);
   const html = `
-    <div class="sheet-title">${info.icon} ${info.label}</div>
-    <div style="text-align:center; font-size:28px; font-weight:700; margin-bottom:18px;" class="${t.type==='income'?'':''}">${t.type==='income'?'+':'−'}${fmt(t.amount)}</div>
-    <div style="background:var(--bg-elevated-2); border-radius:14px; padding:4px 14px;">
-      <div style="display:flex; justify-content:space-between; padding:12px 0; border-bottom:1px solid var(--separator); font-size:12px;"><span style="color:var(--label-secondary)">Added by</span><span>${esc(personName(t.person))}</span></div>
-      <div style="display:flex; justify-content:space-between; padding:12px 0; border-bottom:1px solid var(--separator); font-size:12px;"><span style="color:var(--label-secondary)">Account</span><span>${esc(acc ? acc.name : '—')}</span></div>
-      <div style="display:flex; justify-content:space-between; padding:12px 0; ${t.note ? 'border-bottom:1px solid var(--separator);' : ''} font-size:12px;"><span style="color:var(--label-secondary)">Date</span><span>${esc(t.date)}</span></div>
-      ${t.note ? `<div style="display:flex; justify-content:space-between; padding:12px 0; font-size:12px;"><span style="color:var(--label-secondary)">${t.type==='expense' ? 'To' : 'From'}</span><span>${esc(t.note)}</span></div>` : ''}
+    <div class="sheet-title">${t.type === 'transfer' ? icn('data-transfer-both', 18) + ' Transfer' : info.icon + ' ' + info.label}</div>
+    <div style="text-align:center; font-size:28px; font-weight:700; margin-bottom:18px;">${t.type==='income'?'+':(t.type==='transfer'?'':'−')}${fmt(t.amount)}</div>
+    <div class="detail-card" style="background:var(--bg-elevated-2); border-radius:14px; padding:4px 14px;">
+      ${rowsD.map((r, i)=>kv(r[0], r[1], i === rowsD.length - 1)).join('')}
     </div>
     <button class="btn-secondary" id="txEdit">Edit transaction</button>
-    <button class="btn-secondary" id="txRepeat">Make recurring</button>
+    ${t.type === 'transfer' ? '' : '<button class="btn-secondary" id="txRepeat">Make recurring</button>'}
     <button class="btn-text-danger" id="txDelete">Delete transaction</button>
   `;
   showSheet(html, (wrap)=>{
@@ -3627,7 +4243,8 @@ function openTxDetailSheet(txId){
       closeSheet(wrap);
       openAddTxSheet({ editingTx: t });
     };
-    wrap.querySelector('#txRepeat').onclick = ()=>{
+    const repeatBtn = wrap.querySelector('#txRepeat');
+    if(repeatBtn) repeatBtn.onclick = ()=>{
       closeSheet(wrap);
       const day = Number(String(t.date).slice(8, 10)) || 1;
       openRecurringFormSheet(null, {
@@ -3637,14 +4254,14 @@ function openTxDetailSheet(txId){
     };
     wrap.querySelector('#txDelete').onclick = ()=>{
       closeSheet(wrap);
-      deleteTransactionWithUndo(txId);
+      requestDelete(txId);
     };
   });
 }
 
 // ---------- BUDGETS ----------
 function openAddBudgetSheet(){
-  const usedCats = state.budgets.map(b=>b.category);
+  const usedCats = LG().budgets.map(b=>b.category);
   const available = state.categories.expense.filter(c=>!usedCats.includes(c.id));
   if(available.length===0){
     showSheet(`<div class="sheet-title">Add budget</div><div class="empty-state">Every category already has a budget.</div>`);
@@ -3669,14 +4286,14 @@ function openAddBudgetSheet(){
     wrap.querySelector('#bSave').onclick = ()=>{
       const limit = parseFloat(wrap.querySelector('#bLimit').value || '0');
       if(!limit || limit<=0){ wrap.querySelector('#bErr').textContent = 'Enter a limit greater than 0.'; return; }
-      state.budgets.push({ id: uid(), category, limit });
-      saveState(); render(); closeSheet(wrap);
+      LG().budgets.push({ id: uid(), category, limit });
+      saveLedger(); render(); closeSheet(wrap);
     };
   });
 }
 
 function openEditBudgetSheet(budgetId){
-  const b = state.budgets.find(x=>x.id===budgetId);
+  const b = LG().budgets.find(x=>x.id===budgetId);
   if(!b) return;
   const info = catInfo('expense', b.category);
   const html = `
@@ -3692,16 +4309,16 @@ function openEditBudgetSheet(budgetId){
       const limit = parseFloat(wrap.querySelector('#bLimit').value || '0');
       if(!limit || limit<=0){ wrap.querySelector('#bErr').textContent = 'Enter a limit greater than 0.'; return; }
       b.limit = limit;
-      saveState(); render(); closeSheet(wrap);
+      saveLedger(); render(); closeSheet(wrap);
     };
     wrap.querySelector('#bDelete').onclick = ()=>{
-      const idx = state.budgets.findIndex(x=>x.id===budgetId);
-      const removed = idx >= 0 ? state.budgets[idx] : null;
-      state.budgets = state.budgets.filter(x=>x.id!==budgetId);
-      saveState(); render(); closeSheet(wrap);
+      const idx = LG().budgets.findIndex(x=>x.id===budgetId);
+      const removed = idx >= 0 ? LG().budgets[idx] : null;
+      LG().budgets = LG().budgets.filter(x=>x.id!==budgetId);
+      saveLedger(); render(); closeSheet(wrap);
       if(removed) showUndoToast('Budget deleted', ()=>{
-        state.budgets.splice(Math.min(idx, state.budgets.length), 0, removed);
-        saveState(); render();
+        LG().budgets.splice(Math.min(idx, LG().budgets.length), 0, removed);
+        saveLedger(); render();
       });
     };
   });
@@ -3950,13 +4567,18 @@ function openSettingsSheet(){
       <div class="menu-row" id="menuRecurring">
         <div class="menu-icon ic-recurring"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg></div>
         <div class="menu-label">Recurring</div>
-        ${(state.recurring || []).length ? `<div class="menu-value">${(state.recurring || []).length}</div>` : ''}
+        ${(LG().recurring || []).length ? `<div class="menu-value">${(LG().recurring || []).length}</div>` : ''}
         <div class="menu-chevron">›</div>
       </div>
       <div class="menu-row" id="menuBackup">
         <div class="menu-icon ic-backup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg></div>
         <div class="menu-label">Backup</div>
         <div class="menu-value ${bs.stale ? 'warn' : ''}">${esc(bs.text)}</div>
+        <div class="menu-chevron">›</div>
+      </div>
+      <div class="menu-row" id="menuPersonalData">
+        <div class="menu-icon ic-person">${icn('user', 26)}</div>
+        <div class="menu-label">Personal data</div>
         <div class="menu-chevron">›</div>
       </div>
     </div>
@@ -3976,6 +4598,7 @@ function openSettingsSheet(){
     wrap.querySelector('#menuCategories').onclick = ()=>{ closeSheet(wrap); openManageCategoriesSheet(); };
     wrap.querySelector('#menuRecurring').onclick = ()=>{ closeSheet(wrap); openRecurringSheet(); };
     wrap.querySelector('#menuBackup').onclick = ()=>{ closeSheet(wrap); openBackupSheet(); };
+    wrap.querySelector('#menuPersonalData').onclick = ()=>{ closeSheet(wrap); openPersonalDataSheet(); };
     wrap.querySelector('#menuSignOut').onclick = ()=>{ closeSheet(wrap); signOutApp(); };
   });
 }
@@ -4033,7 +4656,7 @@ function openCurrencySettingsSheet(){
 
 // ---------- TOP PLACES ----------
 function renderTopPlaces(){
-  const list = state.transactions.filter(t=>t.type === 'expense' && inFilterRange(t.date, ui.spendFilter));
+  const list = LG().transactions.filter(t=>t.type === 'expense' && inFilterRange(t.date, ui.spendFilter));
   const tp = topPlaces(list, '0000-01-01', '9999-12-31', 5);
   if(!tp.places.length) return '';
   const max = tp.places[0].total || 1;
@@ -4056,13 +4679,13 @@ function recapMonthForFilter(){
 function openMonthRecapSheet(y0, m0){
   let y = y0, m = m0;
   const now = new Date(), curY = now.getFullYear(), curM = now.getMonth() + 1;
-  const canPrev = ()=>{ const e = earliestMonth(state.transactions); return !!e && (y > e.y || (y === e.y && m > e.m)); };
+  const canPrev = ()=>{ const e = earliestMonth(LG().transactions); return !!e && (y > e.y || (y === e.y && m > e.m)); };
   const canNext = ()=> y < curY || (y === curY && m < curM);
   const pct = (part, whole)=> whole > 0 ? Math.round(part / whole * 100) : 0;
   const shortDate = (iso)=> parseISODate(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
   function bodyHtml(){
-    const r = monthRecap(state.transactions, state.budgets, y, m);
+    const r = monthRecap(LG().transactions, LG().budgets, y, m);
     if(!r.hasData) return `<div class="empty-state">No entries in ${esc(monthLabel(y, m))}.</div>`;
     const ch = r.compare.change;
     let cmpLine = '';
@@ -4080,8 +4703,9 @@ function openMonthRecapSheet(y0, m0){
     <div class="recap-grid">
       <div class="recap-stat"><span>Daily average</span><b>${fmt(r.dailyAvg)}</b></div>
       <div class="recap-stat"><span>Income</span><b>${fmt(r.income)}</b></div>
-      <div class="recap-stat"><span>${esc(state.settings.person1)}</span><b>${fmt(r.byPerson.p1)}</b><small>${pct(r.byPerson.p1, r.total)}% of spending</small></div>
-      <div class="recap-stat"><span>${esc(state.settings.person2)}</span><b>${fmt(r.byPerson.p2)}</b><small>${pct(r.byPerson.p2, r.total)}% of spending</small></div>
+      ${ui.scope === 'personal' ? `<div class="recap-stat"><span>Entries</span><b>${r.entries}</b></div>
+      <div class="recap-stat"><span>Left over</span><b>${fmt(r.income - r.total)}</b></div>` : `<div class="recap-stat"><span>${esc(state.settings.person1)}</span><b>${fmt(r.byPerson.p1)}</b><small>${pct(r.byPerson.p1, r.total)}% of spending</small></div>
+      <div class="recap-stat"><span>${esc(state.settings.person2)}</span><b>${fmt(r.byPerson.p2)}</b><small>${pct(r.byPerson.p2, r.total)}% of spending</small></div>`}
     </div>`;
     if(r.biggest){
       const bi = catInfo('expense', r.biggest.category);
@@ -4140,7 +4764,7 @@ function openMonthRecapSheet(y0, m0){
 
 // ---------- RECURRING ENTRIES ----------
 function openDueConfirm(id){
-  const r = (state.recurring || []).find(x=>x.id === id);
+  const r = (LG().recurring || []).find(x=>x.id === id);
   if(!r) return;
   openAddTxSheet({
     recurringId: r.id, txType: r.type, person: r.person, accountId: r.accountId || null,
@@ -4149,15 +4773,15 @@ function openDueConfirm(id){
 }
 
 function skipDue(id){
-  const r = (state.recurring || []).find(x=>x.id === id);
+  const r = (LG().recurring || []).find(x=>x.id === id);
   if(!r) return;
   const before = r.nextDue;
   r.nextDue = nextOccurrence(r, r.nextDue);
-  saveState(); render();
+  saveLedger(); render();
   const label = r.note || catInfo(r.type, r.category).label;
   showUndoToast('Skipped ' + label, ()=>{
-    const again = (state.recurring || []).find(x=>x.id === id);
-    if(again){ again.nextDue = before; saveState(); render(); }
+    const again = (LG().recurring || []).find(x=>x.id === id);
+    if(again){ again.nextDue = before; saveLedger(); render(); }
   });
 }
 
@@ -4173,7 +4797,7 @@ const F_BOX = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" strok
 
 function openRecurringSheet(){
   const today = todayISO();
-  const sorted = [...(state.recurring || [])].sort((a, b)=> a.nextDue < b.nextDue ? -1 : a.nextDue > b.nextDue ? 1 : 0);
+  const sorted = [...(LG().recurring || [])].sort((a, b)=> a.nextDue < b.nextDue ? -1 : a.nextDue > b.nextDue ? 1 : 0);
   const rowHtml = (r)=>{
     const info = catInfo(r.type, r.category);
     return `<div class="row-wrap" data-rec="${r.id}"><div class="tx-row">
@@ -4194,7 +4818,7 @@ function openRecurringSheet(){
     wireSheetBack(wrap, ()=>openSettingsSheet());
     wrap.querySelectorAll('[data-rec]').forEach(row=>{
       row.onclick = ()=>{
-        const item = state.recurring.find(x=>x.id === row.getAttribute('data-rec'));
+        const item = LG().recurring.find(x=>x.id === row.getAttribute('data-rec'));
         if(item){ closeSheet(wrap); openRecurringFormSheet(item, null, ()=>openRecurringSheet()); }
       };
     });
@@ -4237,12 +4861,12 @@ function openRepeatPickerSheet(cur, onPick){
 function openRecurringFormSheet(existing, seed, backFn){
   const base = existing || seed || {};
   const hasBase = !!(existing || seed);
-  const validAcc = (id)=> !!(id && state.accounts.find(a=>a.id === id));
+  const validAcc = (id)=> !!(id && LG().accounts.find(a=>a.id === id));
   let type = base.type || 'expense';
-  let category = base.category || mostUsedCategory(state.transactions, type, allCats(type)) || allCats(type)[0].id;
+  let category = base.category || mostUsedCategory(LG().transactions, type, allCats(type)) || allCats(type)[0].id;
   let person = base.person || getDefaultPerson();
-  let accountId = validAcc(base.accountId) ? base.accountId : (state.accounts.length ? state.accounts[0].id : null);
-  let skipAccount = hasBase ? !validAcc(base.accountId) : (type === 'expense' ? true : state.accounts.length === 0);
+  let accountId = validAcc(base.accountId) ? base.accountId : (LG().accounts.length ? LG().accounts[0].id : null);
+  let skipAccount = hasBase ? !validAcc(base.accountId) : (type === 'expense' ? true : LG().accounts.length === 0);
   let repeat = base.repeat || 'monthly';
   let day = Number(base.day) || (base.nextDue ? Number(String(base.nextDue).slice(8, 10)) : new Date().getDate());
   let every = Number(base.every) || 7;
@@ -4258,8 +4882,8 @@ function openRecurringFormSheet(existing, seed, backFn){
   const sizeClass = (shown)=> shown.length > 12 ? ' sm' : shown.length > 9 ? ' md' : '';
 
   function bodyHtml(){
-    const cats = categoriesByUsage(state.transactions, type, allCats(type));
-    const acc = state.accounts.find(a=>a.id === accountId);
+    const cats = categoriesByUsage(LG().transactions, type, allCats(type));
+    const acc = LG().accounts.find(a=>a.id === accountId);
     const accLabel = (skipAccount || !acc) ? 'Account' : acc.name;
     const shown = formatDigits(digits, CURRENCY_LOCALE);
     return `
@@ -4276,16 +4900,22 @@ function openRecurringFormSheet(existing, seed, backFn){
         <div class="add-caption">${existing ? 'Editing recurring entry' : 'New recurring entry'}</div>
         <div class="amount-line${sizeClass(shown)}" id="amtLine"><span class="cur">${esc(state.settings.currency)}</span><span class="val num ${digits ? '' : 'zero'}" id="amtVal">${shown}</span><span class="caret"></span></div>
       </div>
-      <div class="add-place">${F_PIN}<input type="text" id="recNote" autocomplete="off" enterkeyhint="done" placeholder="${type === 'expense' ? 'Name or place (optional)' : 'From (optional)'}" value="${esc(noteVal)}"></div>
-      <div class="add-sugs" id="noteSuggest" style="display:none;"></div>
+      <div class="add-group" role="group" aria-label="Category">
+        <div class="add-glabel">${type === 'expense' ? 'Category' : 'Category'}</div>
       <div class="add-tiles" id="recCatGrid">
         ${cats.map(c=>`<button type="button" class="cat-chip ${c.id === category ? 'active' : ''}" data-cat="${esc(c.id)}"><span class="sq" style="--c:${catColor(type, c.id)}">${c.icon}</span><span class="lb">${esc(c.label)}</span></button>`).join('')}
       </div>
+      <div class="add-place">${F_PIN}<input type="text" id="recNote" autocomplete="off" enterkeyhint="done" placeholder="${type === 'expense' ? 'Name or place (optional)' : 'From (optional)'}" value="${esc(noteVal)}"></div>
+      <div class="add-sugs" id="noteSuggest" style="display:none;"></div>
+      </div>
+      <div class="add-group" role="group" aria-label="Details">
+        <div class="add-glabel">${LG().accounts.length ? 'Details' : 'Details'}</div>
       <div class="add-chips wrap">
         <button type="button" class="achip" id="recPersonChip"><span class="dot ${person}">${esc(personInitial(person))}</span><span id="recPersonText">${esc(person === 'p1' ? state.settings.person1 : state.settings.person2)}</span></button>
-        ${state.accounts.length ? `<button type="button" class="achip ${skipAccount ? 'muted' : ''}" id="recAccChip">${F_CARD}<span id="recAccText">${esc(accLabel)}</span></button>` : ''}
+        ${LG().accounts.length ? `<button type="button" class="achip ${skipAccount ? 'muted' : ''}" id="recAccChip">${F_CARD}<span id="recAccText">${esc(accLabel)}</span></button>` : ''}
         <button type="button" class="achip" id="repeatChip">${F_REPEAT}<span id="repeatChipText">${esc(repeatChipText(repeat, day, every))}</span></button>
         <label class="achip" id="dueChip">${F_CAL}<span id="dueChipText">Next · ${esc(shortDateLabel(dueVal))}</span><input type="date" id="recDue" value="${esc(dueVal)}"></label>
+      </div>
       </div>
       <div class="field-error" id="recErr"></div>
       <div class="add-keypad" id="keypad">
@@ -4321,7 +4951,7 @@ function openRecurringFormSheet(existing, seed, backFn){
 
     function showSuggestions(){
       if(sugsHidden || (existing && !noteFocused)){ sugBox.style.display = 'none'; return; }
-      const list = noteSuggestions(state.transactions, type, noteInput.value, allCats(type).map(c=>c.id), 5);
+      const list = noteSuggestions(LG().transactions, type, noteInput.value, allCats(type).map(c=>c.id), 5);
       if(!list.length){ sugBox.style.display = 'none'; return; }
       sugBox.innerHTML = list.map((s, i)=>`<button type="button" class="sug" data-sug="${i}">${esc(s.note)}<small>${esc(fmt(s.amount))}</small></button>`).join('');
       sugBox.style.display = '';
@@ -4350,8 +4980,8 @@ function openRecurringFormSheet(existing, seed, backFn){
         if(next === type) return;
         noteVal = noteInput.value; dueVal = wrap.querySelector('#recDue').value || dueVal;
         type = next;
-        category = mostUsedCategory(state.transactions, type, allCats(type)) || allCats(type)[0].id;
-        skipAccount = type === 'expense' ? true : state.accounts.length === 0;
+        category = mostUsedCategory(LG().transactions, type, allCats(type)) || allCats(type)[0].id;
+        skipAccount = type === 'expense' ? true : LG().accounts.length === 0;
         sugsHidden = false;
         wrap.querySelector('#recBody').innerHTML = bodyHtml();
         bind(wrap);
@@ -4373,7 +5003,7 @@ function openRecurringFormSheet(existing, seed, backFn){
     if(accChip){
       accChip.onclick = ()=> openAccountPickerSheet(accountId, skipAccount, type, (id)=>{
         if(id === '__none__'){ skipAccount = true; } else { skipAccount = false; accountId = id; }
-        const acc = state.accounts.find(a=>a.id === accountId);
+        const acc = LG().accounts.find(a=>a.id === accountId);
         wrap.querySelector('#recAccText').textContent = (skipAccount || !acc) ? 'Account' : acc.name;
         accChip.classList.toggle('muted', skipAccount);
       });
@@ -4398,28 +5028,28 @@ function openRecurringFormSheet(existing, seed, backFn){
       const due = dueInput.value || dueVal;
       if(!due || !/^\d{4}-\d{2}-\d{2}$/.test(due)) return err('Select the next due date.');
       let acc = null;
-      if(!skipAccount && state.accounts.length){
-        acc = state.accounts.find(a=>a.id === accountId);
+      if(!skipAccount && LG().accounts.length){
+        acc = LG().accounts.find(a=>a.id === accountId);
         if(!acc) return err('Select an account.');
       }
       const item = { type, amount, category, person, accountId: acc ? acc.id : null, note: noteInput.value.trim(), repeat, day: (day >= 1 && day <= 31) ? day : 1, every: (every >= 1) ? every : 1, nextDue: due };
       if(existing){ Object.assign(existing, item); }
-      else { state.recurring = state.recurring || []; state.recurring.push(Object.assign({ id: uid(), createdAt: Date.now() }, item)); }
-      saveState(); render(); closeSheet(wrap);
+      else { LG().recurring = LG().recurring || []; LG().recurring.push(Object.assign({ id: uid(), createdAt: Date.now() }, item)); }
+      saveLedger(); render(); closeSheet(wrap);
       if(backFn) backFn();
     };
 
     const delBtn = wrap.querySelector('#recDelete');
     if(delBtn){
       delBtn.onclick = ()=>{
-        const idx = state.recurring.findIndex(x=>x.id === existing.id);
-        const removed = state.recurring[idx];
-        state.recurring = state.recurring.filter(x=>x.id !== existing.id);
-        saveState(); render(); closeSheet(wrap);
+        const idx = LG().recurring.findIndex(x=>x.id === existing.id);
+        const removed = LG().recurring[idx];
+        LG().recurring = LG().recurring.filter(x=>x.id !== existing.id);
+        saveLedger(); render(); closeSheet(wrap);
         if(backFn) backFn();
         showUndoToast('Recurring entry deleted', ()=>{
-          state.recurring.splice(Math.min(idx, state.recurring.length), 0, removed);
-          saveState(); render();
+          LG().recurring.splice(Math.min(idx, LG().recurring.length), 0, removed);
+          saveLedger(); render();
         });
       };
     }
@@ -4579,7 +5209,7 @@ if('serviceWorker' in navigator){
 
 // ---------- LOGIN (email/password, resets daily) ----------
 const LOGIN_KEY = 'app-login-timestamp';
-const LOGIN_DURATION_MS = 24 * 60 * 60 * 1000; // 24 hours
+const LOGIN_DURATION_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 
 function recordLogin(){
   try{ localStorage.setItem(LOGIN_KEY, String(Date.now())); }catch(e){}
@@ -4672,8 +5302,11 @@ if(!FIREBASE_CONFIGURED){
   db.enablePersistence({ synchronizeTabs: true }).catch((e)=> console.warn('Offline persistence unavailable:', e.code));
   firebase.auth().onAuthStateChanged((user)=>{
     if(user){
+      puid = user.uid;
       afterLogin();
+      startPersonalSync();
     } else {
+      stopPersonalSync();
       if(unsubscribeSnapshot){ unsubscribeSnapshot(); unsubscribeSnapshot = null; }
       hasSyncedOnce = false; lastSyncedState = null; clearTimeout(loadSlowTimer);
       updateSyncPill();
