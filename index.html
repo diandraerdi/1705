@@ -15,8 +15,12 @@
   (function(){
     try{
       var pref = localStorage.getItem('theme-preference');
+      var look = localStorage.getItem('theme-look') === 'aurora' ? 'aurora' : 'classic';
+      if(look === 'aurora') document.documentElement.setAttribute('data-look', 'aurora');
       if(pref === 'light' || pref === 'dark'){
         document.documentElement.setAttribute('data-theme', pref);
+      } else if(look === 'aurora'){
+        document.documentElement.setAttribute('data-theme', (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark');
       }
     }catch(e){}
   })();
@@ -198,7 +202,7 @@
   }
   .nav-item svg{ flex-shrink:0; width:18px; height:18px; }
   .nav-item .label{ overflow:hidden; white-space:nowrap; max-width:0; opacity:0; margin-left:0; transition: max-width 0.3s ease, opacity 0.2s ease 0.05s, margin-left 0.3s ease; }
-  .nav-item.active{ background: var(--blue); color:#084734; flex:1; padding:0 16px; }
+  .nav-item.active{ background: var(--blue); color:var(--on-accent); flex:1; padding:0 16px; }
   .nav-item.active .label{ max-width:80px; opacity:1; margin-left:6px; }
   .nav-item:active{ opacity:0.7; }
 
@@ -318,12 +322,12 @@
 
   .chip-filter-row{ display:flex; gap:8px; margin-bottom:14px; }
   .chip-filter{ background: var(--bg-elevated); border:none; color: var(--label-secondary); font-size:12px; font-weight:600; padding:8px 16px; border-radius:20px; cursor:pointer; font-family:inherit; }
-  .chip-filter.active{ background: var(--blue); color:#084734; }
+  .chip-filter.active{ background: var(--blue); color:var(--on-accent); }
   .food-row{ display:flex; align-items:center; gap:12px; background: var(--bg-elevated); border-radius:14px; padding:12px 14px; margin-bottom:8px; cursor:pointer; }
   .food-row:active{ transform: scale(0.98); }
   .food-row.food-used .food-check, .food-row.food-used .food-mid{ opacity:0.55; }
   .food-row.food-used .food-name{ text-decoration: line-through; }
-  .food-check{ width:24px; height:24px; border-radius:50%; border:2px solid var(--bg-elevated-3); background:none; flex-shrink:0; display:flex; align-items:center; justify-content:center; cursor:pointer; padding:0; color:#084734; }
+  .food-check{ width:24px; height:24px; border-radius:50%; border:2px solid var(--bg-elevated-3); background:none; flex-shrink:0; display:flex; align-items:center; justify-content:center; cursor:pointer; padding:0; color:var(--on-accent); }
   .food-check.checked{ background: var(--blue); border-color: var(--blue); }
   .food-mid{ flex:1; min-width:0; }
   .food-name{ font-size:14px; font-weight:600; }
@@ -388,7 +392,7 @@
   /* FAB */
   #fab{
     position:absolute; bottom:calc(8px + env(safe-area-inset-bottom)); right:calc(22px + env(safe-area-inset-right)); width:58px; height:58px; border-radius:50%;
-    background: var(--blue); border:none; color:#084734; font-size:34px; font-weight:300; line-height:1; padding:0 0 3px 0;
+    background: var(--blue); border:none; color:var(--on-accent); font-size:34px; font-weight:300; line-height:1; padding:0 0 3px 0;
     display:flex; align-items:center; justify-content:center; cursor:pointer;
     box-shadow: 0 6px 18px var(--fab-shadow);
     z-index:20;
@@ -457,7 +461,7 @@
   .account-pick-item .b{ font-size:11px; color: var(--label-secondary); }
 
   .btn-primary{
-    width:100%; padding:15px; background: var(--blue); color:#084734; border:none; border-radius:14px;
+    width:100%; padding:15px; background: var(--blue); color:var(--on-accent); border:none; border-radius:14px;
     font-size:14px; font-weight:700; font-family:inherit; cursor:pointer; margin-top:22px;
   }
   .btn-primary:active{ transform: scale(0.98); }
@@ -657,7 +661,7 @@
   .row-wrap.reveal .row-actions{ visibility:visible; }
   .act{ flex:1; border:none; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; font-size:10.5px; font-weight:700; font-family:inherit; cursor:pointer; }
   .act svg{ width:19px; height:19px; }
-  .act.again{ background: var(--blue); color:#084734; }
+  .act.again{ background: var(--blue); color:var(--on-accent); }
   .act.del{ background: var(--red); color:#fff; }
 
   /* ---- add entry: big amount + keypad ---- */
@@ -708,7 +712,7 @@
   .add-key{ height:52px; border:none; border-radius:16px; background: var(--bg-elevated-2); background: color-mix(in srgb, var(--label) 5%, transparent); color: var(--label); font-size:23px; font-weight:500; font-family:inherit; display:flex; align-items:center; justify-content:center; user-select:none; -webkit-user-select:none; touch-action:manipulation; cursor:pointer; transition: transform 0.07s, background 0.1s; }
   .add-key:active{ transform: scale(0.93); background: color-mix(in srgb, var(--label) 13%, transparent); }
   .add-key.small{ font-size:19px; color: var(--label-secondary); }
-  .add-save{ flex-shrink:0; margin-top:10px; height:54px; border:none; border-radius:27px; background: var(--blue); color:#084734; font-size:16px; font-weight:800; font-family:inherit; cursor:pointer; transition: transform 0.1s; }
+  .add-save{ flex-shrink:0; margin-top:10px; height:54px; border:none; border-radius:27px; background: var(--blue); color:var(--on-accent); font-size:16px; font-weight:800; font-family:inherit; cursor:pointer; transition: transform 0.1s; }
   .add-save:active{ transform: scale(0.98); }
   .add-save:disabled{ background: var(--bg-elevated-2); color: var(--label-tertiary); cursor:default; transform:none; }
   .sheet-add .field-error{ flex-shrink:0; min-height:0; margin-top:6px; }
@@ -824,14 +828,45 @@ select.imp-sel{ background:var(--bg-elevated-2); border:none; border-radius:10px
 input.imp-bal{ background:var(--bg-elevated-2); border:none; border-radius:10px; padding:0 12px; height:42px; width:46%; min-width:0; font-size:14px; font-weight:600; color:var(--label); text-align:right; }
 /* shorter phones: the small group labels make way, so the keypad and Save keep their room */
 @media (max-height: 790px){ .add-glabel{ display:none; } .add-group{ margin-top:0; } }
+
+/* ---------------- Aurora look (v40) ---------------- */
+:root{ --on-accent:#084734; }
+.logo-bg{ fill:var(--logo-bg, #084734); } .logo-fg{ fill:var(--logo-fg, #CCF180); }
+.look-note{ font-size:12px; color:var(--label-secondary); margin:8px 2px 0; }
+:root[data-look="aurora"]{ --logo-bg:#050807; --logo-fg:#9BC79F; }
+:root[data-look="aurora"] #shell::before{ content:''; position:absolute; left:0; right:0; top:0; height:50%; z-index:-1; pointer-events:none;
+  background:radial-gradient(circle, var(--dot) 1.4px, transparent 1.8px) 0 0/13px 13px;
+  -webkit-mask-image:linear-gradient(#000 0%, transparent 100%); mask-image:linear-gradient(#000 0%, transparent 100%); }
+:root[data-look="aurora"] .sheet, :root[data-look="aurora"] .sheet.sheet-add{ background:var(--sheet-solid) !important; }
+:root[data-look="aurora"] #topbar .icon-btn, :root[data-look="aurora"] .sync-pill{ color:var(--topbar-ink) !important; background:var(--topbar-chip) !important; }
+:root[data-look="aurora"] .expiry-banner{ background:var(--banner-bg) !important; }
+:root[data-look="aurora"] .balance-amount, :root[data-look="aurora"] .balance-label, :root[data-look="aurora"] .balance-sub{ color:var(--label); }
+
+:root[data-look="aurora"][data-theme="dark"]{
+  --bg:transparent; --bg-elevated:rgba(5,8,7,.55); --bg-elevated-2:rgba(155,199,159,.12); --bg-elevated-3:rgba(155,199,159,.2);
+  --blue:#9BC79F; --accent-text:#9BC79F; --accent-tint:rgba(155,199,159,.16); --accent-tint-strong:rgba(155,199,159,.24); --fab-shadow:rgba(155,199,159,.35);
+  --on-accent:#050807; --tile-bg:#0F271A; --tile-bg-on:#1d4a2c; --page-outer:#050505; --separator:rgba(255,255,255,.12);
+  --shell-bg:linear-gradient(180deg,#8AAEDB 0%,#487F48 24%,#0F271A 62%,#050807 100%);
+  --dot:rgba(155,199,159,.55); --sheet-solid:#0C1711; --topbar-ink:#fff; --topbar-chip:rgba(255,255,255,.18); --banner-bg:rgba(8,16,11,.82);
+}
+:root[data-look="aurora"][data-theme="light"]{
+  --bg:transparent; --bg-elevated:rgba(255,255,255,.66); --bg-elevated-2:rgba(15,39,26,.07); --bg-elevated-3:rgba(15,39,26,.13);
+  --label:#0B1A12; --label-secondary:rgba(11,26,18,.68); --label-tertiary:rgba(11,26,18,.4);
+  --blue:#2F6B33; --accent-text:#2F6B33; --accent-tint:rgba(47,107,51,.14); --accent-tint-strong:rgba(47,107,51,.22); --fab-shadow:rgba(47,107,51,.35);
+  --on-accent:#fff; --tile-bg:#CFE3CC; --tile-bg-on:#AFD2AC; --page-outer:#dfe7dc; --separator:rgba(11,26,18,.13);
+  --shell-bg:linear-gradient(180deg,#8AAEDB 0%,#9BC79F 26%,#D3E6D0 60%,#EDF4EA 100%);
+  --dot:rgba(255,255,255,.7); --sheet-solid:#F3F8F1; --topbar-ink:#0F271A; --topbar-chip:rgba(255,255,255,.55); --banner-bg:rgba(255,255,255,.82);
+  --logo-bg:#0F271A;
+}
+:root[data-look="aurora"][data-theme="light"] .tx-icon{ background:#BBD6B9; }
 </style>
 </head>
 <body>
 <div id="shell">
   <div id="topbar">
     <svg width="76" height="38" viewBox="0 0 76 38" role="img" aria-label="1705" style="display:block;">
-      <polygon points="0,0 76,0 76,25 63,38 0,38" fill="#084734"></polygon>
-      <text x="34" y="25" text-anchor="middle" font-family="'Stack Sans Text', sans-serif" font-weight="700" font-size="16" letter-spacing="0.5" fill="#CCF180">1705</text>
+      <polygon class="logo-bg" points="0,0 76,0 76,25 63,38 0,38" fill="#084734"></polygon>
+      <text x="34" y="25" text-anchor="middle" font-family="'Stack Sans Text', sans-serif" font-weight="700" font-size="16" letter-spacing="0.5" fill="#CCF180" class="logo-fg">1705</text>
     </svg>
     <div class="topbar-right">
     <button class="sync-pill" id="syncPill" aria-label="Sync status" style="display:none;"></button>
@@ -873,13 +908,23 @@ function resolveTheme(pref){
   if(pref === 'light' || pref === 'dark') return pref;
   return (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark';
 }
+function getLookPref(){
+  try{ return localStorage.getItem('theme-look') === 'aurora' ? 'aurora' : 'classic'; }catch(e){ return 'classic'; }
+}
 function applyTheme(pref){
   const root = document.documentElement;
+  const aurora = getLookPref() === 'aurora';
+  if(aurora) root.setAttribute('data-look', 'aurora'); else root.removeAttribute('data-look');
   if(pref === 'light'){ root.setAttribute('data-theme','light'); }
   else if(pref === 'dark'){ root.setAttribute('data-theme','dark'); }
+  else if(aurora){ root.setAttribute('data-theme', resolveTheme('system')); }
   else { root.removeAttribute('data-theme'); }
   const meta = document.getElementById('themeColorMeta');
-  if(meta) meta.setAttribute('content', resolveTheme(pref) === 'light' ? '#EEF6E2' : '#084734');
+  if(meta) meta.setAttribute('content', aurora ? '#8AAEDB' : (resolveTheme(pref) === 'light' ? '#EEF6E2' : '#084734'));
+}
+function setLookPref(look){
+  try{ localStorage.setItem('theme-look', look === 'aurora' ? 'aurora' : 'classic'); }catch(e){}
+  applyTheme(getThemePref());
 }
 function setThemePref(pref){
   try{ localStorage.setItem('theme-preference', pref); }catch(e){}
@@ -1755,7 +1800,7 @@ function restorePersonalBackup(){
 // ===== WALLET IMPORT END =====
 
 // ===== BACKUP CORE START =====
-const APP_VERSION = '39';
+const APP_VERSION = '40';
 const BACKUP_APP_ID = '1705-finance';
 const LAST_BACKUP_KEY = 'last-backup-at';
 const BACKUP_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -5183,6 +5228,13 @@ function openAppearanceSettingsSheet(){
   const currentTheme = getThemePref();
   const html = `
     ${sheetNavHtml('Appearance', true)}
+    <div class="add-glabel-plain" style="margin-top:2px">Theme</div>
+    <div class="segmented" id="lookSeg" style="margin-top:0">
+      <button data-val="classic" class="${getLookPref()==='classic'?'active':''}">Classic</button>
+      <button data-val="aurora" class="${getLookPref()==='aurora'?'active':''}">Aurora</button>
+    </div>
+    <div class="look-note">Classic keeps the green look. Aurora fades from sky blue to green.</div>
+    <div class="add-glabel-plain">Mode</div>
     <div class="segmented" id="themeSeg" style="margin-top:0">
       <button data-val="system" class="${currentTheme==='system'?'active':''}">System</button>
       <button data-val="light" class="${currentTheme==='light'?'active':''}">Light</button>
@@ -5191,6 +5243,13 @@ function openAppearanceSettingsSheet(){
   `;
   showSheet(html, (wrap)=>{
     wireSheetBack(wrap, ()=>openSettingsSheet());
+    wrap.querySelectorAll('#lookSeg button').forEach(b=>{
+      b.onclick = ()=>{
+        setLookPref(b.getAttribute('data-val'));
+        wrap.querySelectorAll('#lookSeg button').forEach(x=>x.classList.remove('active'));
+        b.classList.add('active');
+      };
+    });
     wrap.querySelectorAll('#themeSeg button').forEach(b=>{
       b.onclick = ()=>{
         setThemePref(b.getAttribute('data-val'));
