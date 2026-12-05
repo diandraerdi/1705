@@ -6,7 +6,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="icon-32.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#084734" id="themeColorMeta">
+<meta name="theme-color" content="#050807" id="themeColorMeta">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="1705">
@@ -865,6 +865,36 @@ input.imp-bal{ background:var(--bg-elevated-2); border:none; border-radius:10px;
 :root[data-look="aurora"][data-theme="dark"] .search-input::placeholder{ color:rgba(255,255,255,.62); }
 :root[data-look="aurora"][data-theme="light"] .search-input{ background:rgba(255,255,255,.94); border:1px solid rgba(11,26,18,.22); color:#0B1A12; }
 :root[data-look="aurora"][data-theme="light"] .search-input::placeholder{ color:rgba(11,26,18,.58); }
+
+/* v42 motion */
+@keyframes growH{ from{ height:0; } } @keyframes growW{ from{ width:0; } } @keyframes riseIn{ from{ opacity:0; transform:translateY(10px); } } @keyframes fadeIn{ from{ opacity:0; } }
+@keyframes rowIn{ from{ opacity:0; transform:translateY(-12px); } } @keyframes rowGlow{ from{ background-color: var(--glow, rgba(204,241,128,.30)); } }
+@keyframes tickDraw{ from{ stroke-dashoffset:24; } } @keyframes overPulse{ 0%,100%{ box-shadow:0 0 0 0 rgba(255,69,58,0); } 35%{ box-shadow:0 0 0 4px rgba(255,69,58,.42); } }
+:root[data-look="aurora"]{ --glow: rgba(155,199,159,.38); }
+#pageInner.tab-out-left{ transform: translateX(-56px); opacity:0; } #pageInner.tab-out-right{ transform: translateX(56px); opacity:0; }
+#pageInner.tab-in-right{ transform: translateX(56px); opacity:0; } #pageInner.tab-in-left{ transform: translateX(-56px); opacity:0; }
+#pageInner{ transition: transform 0.22s cubic-bezier(.22,.61,.36,1), opacity 0.2s ease; }
+#pageInner.scope-fade{ opacity:0; transition: opacity .17s ease; }
+#pageInner.reveal .chart-card .bar{ animation: growH 0.7s cubic-bezier(.22,.61,.36,1) both; }
+#pageInner.reveal .chart-card .month-group:nth-child(2) .bar{ animation-delay:.08s; } #pageInner.reveal .chart-card .month-group:nth-child(3) .bar{ animation-delay:.16s; } #pageInner.reveal .chart-card .month-group:nth-child(4) .bar{ animation-delay:.24s; }
+#pageInner.reveal .chart-card .bar .val{ animation: fadeIn .3s .7s both; } #pageInner.reveal .month-label{ animation: fadeIn .4s .25s both; }
+#pageInner.reveal .legend-row{ animation: riseIn .45s cubic-bezier(.22,.61,.36,1) both; animation-delay: calc(var(--i, 0) * 60ms + 300ms); }
+#pageInner.reveal .budget-bar-fill{ animation: growW .8s cubic-bezier(.22,.61,.36,1) .1s both; }
+#pageInner.reveal .budget-row.is-over{ animation: overPulse 1s .9s ease 1; }
+@property --p{ syntax:'<percentage>'; inherits:false; initial-value:100%; } @keyframes sweep{ from{ --p:0%; } to{ --p:100%; } }
+html.supports-prop #pageInner.reveal .pie{ -webkit-mask: conic-gradient(#000 var(--p), transparent 0); mask: conic-gradient(#000 var(--p), transparent 0); animation: sweep .9s cubic-bezier(.22,.61,.36,1) both; }
+.row-wrap.row-new{ animation: rowIn .45s cubic-bezier(.22,.61,.36,1) both; } .row-wrap.row-new .tx-row{ animation: rowGlow 1.4s ease both; }
+.sync-pill.tick svg path{ stroke-dasharray:24; animation: tickDraw .5s cubic-bezier(.22,.61,.36,1) both; }
+.food-row{ transition: opacity .3s ease .3s, transform .3s ease .3s; } .food-row.leaving{ opacity:0; transform: translateX(24px); }
+.food-row.struck .food-name{ text-decoration: line-through; text-decoration-thickness: 2px; opacity:.6; transition: opacity .25s; }
+button, .chip-filter, .cat-chip, .nav-item, .btn-primary, .btn-secondary, .recap-row, .spend-card{ transition: transform .12s ease, background-color .2s ease, color .2s ease; }
+button:active:not(:disabled), .chip-filter:active, .cat-chip:active, .btn-primary:active, .btn-secondary:active{ transform: scale(.97); }
+@media (prefers-reduced-motion: reduce){
+  #pageInner.reveal *, #pageInner.reveal .pie, .row-wrap.row-new, .row-wrap.row-new .tx-row, .sync-pill.tick svg path{ animation:none !important; -webkit-mask:none !important; mask:none !important; }
+  #pageInner, .sheet, .sheet-overlay, button, .food-row{ transition-duration:.01s !important; transition-delay:0s !important; }
+}
+:root[data-look="aurora"][data-theme="dark"]{ --shell-end:#050807; }
+:root[data-look="aurora"][data-theme="light"]{ --shell-end:#EDF4EA; }
 </style>
 </head>
 <body>
@@ -1531,7 +1561,10 @@ function setScope(s){
   ui.scope = s;
   try{ localStorage.setItem('ui-scope', s); }catch(e){}
   if(s === 'personal' && (pStatus === 'denied' || pStatus === 'error')) personalRestart();
-  render();
+  const inner = document.getElementById('pageInner');
+  if(!inner || !MOTION_OK() || ui.tab !== 'finance' || ui.view !== 'home'){ render(); return; }
+  inner.classList.add('scope-fade');
+  setTimeout(()=>{ render(); const f = document.getElementById('pageInner'); if(f) requestAnimationFrame(()=>f.classList.remove('scope-fade')); }, 180);
 }
 
 // An entry saved to "Both" is two records joined by linkId, one in each ledger.
@@ -1806,7 +1839,7 @@ function restorePersonalBackup(){
 // ===== WALLET IMPORT END =====
 
 // ===== BACKUP CORE START =====
-const APP_VERSION = '41';
+const APP_VERSION = '42';
 const BACKUP_APP_ID = '1705-finance';
 const LAST_BACKUP_KEY = 'last-backup-at';
 const BACKUP_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -2572,6 +2605,7 @@ function syncDisplay(s){
   if(s.offline) return { cls: 'offline', icon: SYNC_ICONS.offline, text: 'Offline', head: "You're offline. Everything so far is saved.", label: 'Offline, everything so far is saved' };
   return { cls: 'saved', icon: SYNC_ICONS.check, text: 'Saved', head: 'All changes saved', label: 'All changes saved' };
 }
+let pillTickNext = false;
 function updateSyncPill(){
   const pill = document.getElementById('syncPill');
   if(!pill) return;
@@ -2583,10 +2617,12 @@ function updateSyncPill(){
     clearTimeout(pillTimer);
     pillTimer = setTimeout(updateSyncPill, 2600);
   }
+  pillTickNext = (s.state === 'saved' && !s.offline && pillPrevState && pillPrevState !== 'saved');
   pillPrevState = s.state;
   const d = syncDisplay(s);
   const showText = d.cls !== 'saved' || Date.now() < pillTextUntil;
-  pill.className = 'sync-pill ' + d.cls + (showText ? '' : ' icon-only');
+  pill.className = 'sync-pill ' + d.cls + (showText ? '' : ' icon-only') + (d.cls === 'saved' && pillTickNext ? ' tick' : '');
+  pillTickNext = false;
   pill.innerHTML = d.icon + (showText ? '<span>' + esc(d.text) + '</span>' : '');
   pill.setAttribute('aria-label', d.label);
   pill.style.display = '';
@@ -3211,9 +3247,13 @@ function renderHistoryView(){
   <div id="historyListWrap"></div>`;
 }
 
+let renderHoldUntil = 0, renderHoldTimer = null;
 function render(){
+  const _hold = renderHoldUntil - Date.now();
+  if(_hold > 0){ clearTimeout(renderHoldTimer); renderHoldTimer = setTimeout(render, _hold + 10); return; }
   const root = document.getElementById('pageInner');
   openSwipeRow = null;
+  if(ui.tab === 'food' || ui.view === 'history') root.classList.remove('reveal');
   if(!FIREBASE_CONFIGURED || hasSyncedOnce){ try{ ensureNewCats(); }catch(e){} }
 
   if(FIREBASE_CONFIGURED && !hasSyncedOnce && !recoveryPromptShown){
@@ -3425,12 +3465,70 @@ function render(){
   }
   html += `</div>`;
 
+  const revealKey = ui.scope + '|' + ui.expenseTab + '|' + JSON.stringify(ui.spendFilter) + '|' + ui.trendOffset;
+  root.classList.toggle('reveal', revealKey !== lastRevealKey); lastRevealKey = revealKey;
   root.innerHTML = html;
   attachHomeListeners();
+  motionAfterRender(root);
 }
 
 function eyeOpenSVG(){ return `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`; }
 function eyeClosedSVG(){ return `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a21.6 21.6 0 0 1 5.06-6.06M9.9 4.24A10.94 10.94 0 0 1 12 4c7 0 11 8 11 8a21.6 21.6 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><path d="M1 1l22 22"/></svg>`; }
+
+let lastRevealKey = null;
+const MOTION_OK = ()=> !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+try{ if(window.CSS && CSS.registerProperty) document.documentElement.classList.add('supports-prop'); }catch(e){}
+const countPrev = {}; let seenTxIds = null;
+// Numbers roll from their last value to the new one. A first view rolls up from zero.
+function countUp(el, key){
+  const m = el.textContent.match(/\d{1,3}(?:\.\d{3})+|\d+/);
+  if(!m || /[.,]\d{1,2}(?!\d)/.test(el.textContent.replace(m[0],''))) return;
+  const target = parseInt(m[0].replace(/\./g,''), 10); if(!isFinite(target)) return;
+  const from = (key in countPrev) ? countPrev[key] : 0; countPrev[key] = target;
+  if(from === target || !MOTION_OK()) return;
+  const pre = el.textContent.slice(0, m.index), post = el.textContent.slice(m.index + m[0].length);
+  const t0 = performance.now(), dur = 600, grouped = m[0].indexOf('.') >= 0;
+  const f = t=>{ const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3), v = Math.round(from + (target - from) * e);
+    el.textContent = pre + (grouped ? v.toLocaleString(CURRENCY_LOCALE) : String(v)) + post; if(k < 1) requestAnimationFrame(f); };
+  requestAnimationFrame(f);
+}
+function motionAfterRender(root){
+  try{
+    root.querySelectorAll('.balance-amount, .spend-all-amount, .spend-amount, .account-balance').forEach((el, i)=>{
+      if(el.textContent.indexOf('•') >= 0) return; countUp(el, el.className + i);
+    });
+    root.querySelectorAll('.legend-row').forEach((r, i)=> r.style.setProperty('--i', i));
+    root.querySelectorAll('.budget-row').forEach(r=>{ if(r.querySelector('.budget-pace.over')) r.classList.add('is-over'); });
+    const ids = Array.from(root.querySelectorAll('.row-wrap[data-tx]')).map(r=>r.getAttribute('data-tx'));
+    if(seenTxIds && MOTION_OK() && !root.classList.contains('reveal')){
+      root.querySelectorAll('.row-wrap[data-tx]').forEach(r=>{ if(!seenTxIds.has(r.getAttribute('data-tx'))) r.classList.add('row-new'); });
+    }
+    seenTxIds = new Set(ids);
+  }catch(e){}
+}
+let tabSwitching = false;
+function switchTab(tab){
+  if(tab === ui.tab || tabSwitching) return;
+  const forward = tab === 'food';
+  const inner = document.getElementById('pageInner'), scrollArea = document.getElementById('scroll-area');
+  ui.tab = tab; ui.view = 'home';
+  document.querySelectorAll('.nav-item').forEach(b=>b.classList.toggle('active', b.getAttribute('data-tab') === tab));
+  lastRevealKey = null;
+  if(!inner || !MOTION_OK()){ render(); if(scrollArea) scrollArea.scrollTop = 0; return; }
+  tabSwitching = true;
+  inner.classList.add(forward ? 'tab-out-left' : 'tab-out-right');
+  setTimeout(()=>{
+    render(); if(scrollArea) scrollArea.scrollTop = 0;
+    const fresh = document.getElementById('pageInner');
+    if(fresh){
+      const inClass = forward ? 'tab-in-right' : 'tab-in-left';
+      fresh.style.transition = 'none';
+      fresh.classList.remove('tab-out-left', 'tab-out-right'); fresh.classList.add(inClass);
+      void fresh.offsetWidth; fresh.style.transition = ''; fresh.classList.remove(inClass);
+    }
+    setTimeout(()=>{ tabSwitching = false; }, 240);
+  }, 170);
+}
 
 function goToView(view){
   const pageInner = document.getElementById('pageInner');
@@ -3526,7 +3624,14 @@ function attachFoodListeners(){
       e.stopPropagation();
       const id = btn.getAttribute('data-foodcheck');
       const item = state.foodItems.find(f=>f.id===id);
-      if(item){ item.used = !item.used; saveState(); render(); }
+      if(item){
+        item.used = !item.used; saveState();
+        const row = btn.closest('.food-row');
+        if(item.used && row && MOTION_OK()){
+          renderHoldUntil = Date.now() + 860; row.classList.add('struck'); btn.classList.add('checked');
+          setTimeout(()=>{ row.classList.add('leaving'); setTimeout(render, 620); }, 220);
+        } else render();
+      }
     };
   });
   document.querySelectorAll('[data-rebuy]').forEach(btn=>{
@@ -3780,17 +3885,7 @@ document.getElementById('fab').onclick = ()=>{
 };
 
 document.querySelectorAll('.nav-item').forEach(btn=>{
-  btn.onclick = ()=>{
-    const tab = btn.getAttribute('data-tab');
-    if(tab === ui.tab) return;
-    ui.tab = tab;
-    ui.view = 'home';
-    document.querySelectorAll('.nav-item').forEach(b=>b.classList.remove('active'));
-    btn.classList.add('active');
-    render();
-    const scrollArea = document.getElementById('scroll-area');
-    if(scrollArea) scrollArea.scrollTop = 0;
-  };
+  btn.onclick = ()=> switchTab(btn.getAttribute('data-tab'));
 });
 
 (function(){
