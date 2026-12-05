@@ -793,8 +793,8 @@
 .ic{ display:inline-flex; width:18px; height:18px; flex-shrink:0; vertical-align:-3px; }
 .ic svg{ width:100%; height:100%; }
 .menu-icon .ic{ width:16px; height:16px; }
-.add-head .segmented{ width:auto; gap:4px; }
-.add-head .segmented button{ padding:0 14px; font-size:13px; flex:0 0 auto; }
+.add-head .segmented{ width:auto; gap:6px; padding:4px; }
+.add-head .segmented button{ padding:0 18px; min-height:34px; font-size:13px; flex:0 0 auto; }
 .add-head-spacer{ width:36px; flex:0 0 36px; }
 .add-group{ margin-top:6px; }
 .add-glabel{ font-size:10.5px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:var(--label-secondary); margin:8px 2px 0; }
@@ -859,6 +859,12 @@ input.imp-bal{ background:var(--bg-elevated-2); border:none; border-radius:10px;
   --logo-bg:#0F271A;
 }
 :root[data-look="aurora"][data-theme="light"] .tx-icon{ background:#BBD6B9; }
+
+/* v41: search field readable on the Aurora gradient */
+:root[data-look="aurora"][data-theme="dark"] .search-input{ background:rgba(5,8,7,.8); border:1px solid rgba(155,199,159,.38); color:#fff; }
+:root[data-look="aurora"][data-theme="dark"] .search-input::placeholder{ color:rgba(255,255,255,.62); }
+:root[data-look="aurora"][data-theme="light"] .search-input{ background:rgba(255,255,255,.94); border:1px solid rgba(11,26,18,.22); color:#0B1A12; }
+:root[data-look="aurora"][data-theme="light"] .search-input::placeholder{ color:rgba(11,26,18,.58); }
 </style>
 </head>
 <body>
@@ -920,7 +926,7 @@ function applyTheme(pref){
   else if(aurora){ root.setAttribute('data-theme', resolveTheme('system')); }
   else { root.removeAttribute('data-theme'); }
   const meta = document.getElementById('themeColorMeta');
-  if(meta) meta.setAttribute('content', aurora ? '#8AAEDB' : (resolveTheme(pref) === 'light' ? '#EEF6E2' : '#084734'));
+  if(meta) meta.setAttribute('content', (resolveTheme(pref) === 'light' ? (aurora ? '#EDF4EA' : '#EAEAEE') : (aurora ? '#050807' : '#000000')));
 }
 function setLookPref(look){
   try{ localStorage.setItem('theme-look', look === 'aurora' ? 'aurora' : 'classic'); }catch(e){}
@@ -1800,7 +1806,7 @@ function restorePersonalBackup(){
 // ===== WALLET IMPORT END =====
 
 // ===== BACKUP CORE START =====
-const APP_VERSION = '40';
+const APP_VERSION = '41';
 const BACKUP_APP_ID = '1705-finance';
 const LAST_BACKUP_KEY = 'last-backup-at';
 const BACKUP_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -3970,7 +3976,8 @@ function openAddTxSheet(opts){
   const homeL = LG();   // the ledger a recurring entry belongs to
   let target = opts.editingTx ? ui.scope : (opts.target || ui.scope);   // family | personal | both
   const L = ()=> (target === 'family' ? state : pstate);
-  const saveScope = ()=> (opts.editingTx && opts.editingTx.linkId) ? 'both' : target;
+  let alsoOther = !!(opts.editingTx && opts.editingTx.linkId), bothTouched = false;
+  const saveScope = ()=> (bothTouched || (opts.editingTx && opts.editingTx.linkId)) ? 'both' : target;
   const editingTx = opts.editingTx || null;
   const prefill = editingTx ? { amount: editingTx.amount, note: editingTx.note, date: editingTx.date } : (opts.prefill || {});
   let txType = editingTx ? editingTx.type : (opts.txType || 'expense');
@@ -4006,8 +4013,7 @@ function openAddTxSheet(opts){
   function sizeClass(shown){ return shown.length > 12 ? ' sm' : shown.length > 9 ? ' md' : ''; }
   function scopeChipHtml(){
     if(txType === 'transfer') return '';
-    if(editingTx && !editingTx.linkId) return '';
-    const cur = editingTx ? 'both' : target;
+    const cur = editingTx ? (alsoOther ? 'both' : ui.scope) : target;
     const lab = { family: 'Family', both: 'Both', personal: 'Just me' }[cur];
     const ic = { family: 'home-alt', both: 'data-transfer-both', personal: 'user' }[cur];
     return '<button type="button" class="achip" id="scopeChip" aria-label="Counts toward: ' + lab + '">' + icn(ic) + '<span id="scopeChipText">' + lab + '</span></button>';
@@ -4162,6 +4168,16 @@ function openAddTxSheet(opts){
         w.querySelectorAll('[data-v]').forEach(b=>{ b.onclick = ()=>{ closeSheet(w); applyTarget(b.getAttribute('data-v')); }; });
       });
     };
+    if(scopeChip && editingTx) scopeChip.onclick = ()=>{
+      const here = ui.scope === 'personal' ? 'Just me' : 'Family', other = ui.scope === 'personal' ? 'Family' : 'Personal';
+      const hadTwin = !!twinOf(editingTx);
+      showSheet('<div class="sheet-title">Counts toward</div><button class="btn-secondary" data-v="both">Both (same amount in each)</button><button class="btn-secondary" data-v="one">' + here + '</button>' + (hadTwin ? '<div class="add-hint">Choosing ' + here + ' removes the copy in ' + other + ' when you save.</div>' : ''), (w)=>{
+        w.querySelectorAll('[data-v]').forEach(b=>{ b.onclick = ()=>{
+          closeSheet(w); alsoOther = b.getAttribute('data-v') === 'both';
+          scopeChip.innerHTML = icn(alsoOther ? 'data-transfer-both' : (ui.scope === 'personal' ? 'user' : 'home-alt')) + '<span id="scopeChipText">' + (alsoOther ? 'Both' : here) + '</span>';
+        }; });
+      });
+    };
     wrap.querySelectorAll('#catGrid .cat-chip').forEach(chip=>{
       chip.onclick = ()=>{ category = chip.getAttribute('data-cat'); wrap.querySelectorAll('#catGrid .cat-chip').forEach(c=>c.classList.toggle('active', c === chip)); };
     });
@@ -4240,6 +4256,17 @@ function openAddTxSheet(opts){
         delete editingTx.toAccountId;
         applyTxEffects(editingTx, 1);
         syncTwin(editingTx);
+        { const tw0 = twinOf(editingTx);
+          if(alsoOther && !tw0){
+            const OL = ui.scope === 'personal' ? state : pstate;
+            let pa = null; if(OL === pstate){ const la = (function(){ try{ return localStorage.getItem('last-pacc'); }catch(e){ return null; } })(); const a0 = pstate.accounts.find(a=>a.id === la) || pstate.accounts[0]; pa = a0 ? a0.id : null; }
+            editingTx.linkId = editingTx.linkId || uid();
+            const cp = Object.assign({}, editingTx, { id: uid(), accountId: pa }); delete cp.toAccountId;
+            OL.transactions.push(cp); applyTxEffects(cp, 1, OL); bothTouched = true;
+          } else if(!alsoOther && tw0){
+            applyTxEffects(tw0.tx, -1, tw0.ledger); tw0.ledger.transactions = tw0.ledger.transactions.filter(x=>x.id !== tw0.tx.id);
+            delete editingTx.linkId; bothTouched = true;
+          } }
       } else {
         const ntx = { id: uid(), type: txType, amount, category, person, accountId: acc ? acc.id : null, note, date, createdAt: Date.now() };
         if(target === 'both'){
